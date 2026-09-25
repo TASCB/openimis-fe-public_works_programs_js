@@ -1,0 +1,104 @@
+// Disable due to core architecture
+/* eslint-disable camelcase */
+/* eslint-disable import/prefer-default-export */
+import React from 'react';
+import flatten from 'flat';
+import {
+  AddBox, Build, EventNote, PlaylistAdd,
+} from '@material-ui/icons';
+import { FormattedMessage } from '@openimis/fe-core';
+import messages_en from './translations/en.json';
+import reducer from './reducer';
+import PublicWorksMainMenu from './menu/PublicWorksMainMenu';
+import ProjectsPage from './pages/ProjectsPage';
+import CreateProjectPage from './pages/CreateProjectPage';
+import WorkAttendancesPage from './pages/WorkAttendancesPage';
+import WorkAttendancePage from './pages/WorkAttendancePage';
+import WorkAttendanceSearcher from './components/WorkAttendanceSearcher';
+import {
+  ProjectWorkAttendanceTabLabel,
+  ProjectWorkAttendanceTabPanel,
+} from './components/ProjectWorkAttendanceTab';
+import ProgrammePicker from './pickers/ProgrammePicker';
+import ProjectPicker from './pickers/ProjectPicker';
+import ProjectWorkerPicker from './pickers/ProjectWorkerPicker';
+import WorkAttendanceStatusPicker from './pickers/WorkAttendanceStatusPicker';
+import {
+  MODULE_NAME,
+  PROJECT_TABS_LABEL_CONTRIBUTION_KEY,
+  PROJECT_TABS_PANEL_CONTRIBUTION_KEY,
+  PUBLIC_WORKS_MAIN_MENU_CONTRIBUTION_KEY,
+  PUBLIC_WORKS_MAIN_MENU_ID,
+  RIGHT_BENEFIT_PLAN_UPDATE,
+  RIGHT_PROJECT_CREATE,
+  RIGHT_PROJECT_SEARCH,
+  RIGHT_WORK_ATTENDANCE_CREATE,
+  RIGHT_WORK_ATTENDANCE_SEARCH,
+  ROUTE_CREATE_PROJECT,
+  ROUTE_PROJECTS,
+  ROUTE_REF_CREATE_PROJECT,
+  ROUTE_REF_PROJECTS,
+  ROUTE_REF_WORK_ATTENDANCE,
+  ROUTE_REF_WORK_ATTENDANCES,
+  ROUTE_WORK_ATTENDANCE,
+  ROUTE_WORK_ATTENDANCES,
+} from './constants';
+
+const DEFAULT_CONFIG = {
+  translations: [{ key: 'en', messages: flatten(messages_en) }],
+  reducers: [{ key: MODULE_NAME, reducer }],
+  'core.MainMenu': [{ name: PUBLIC_WORKS_MAIN_MENU_ID, component: PublicWorksMainMenu }],
+  'core.Router': [
+    { path: ROUTE_PROJECTS, component: ProjectsPage },
+    { path: ROUTE_CREATE_PROJECT, component: CreateProjectPage },
+    { path: ROUTE_WORK_ATTENDANCES, component: WorkAttendancesPage },
+    { path: `${ROUTE_WORK_ATTENDANCE}/:work_attendance_uuid?`, component: WorkAttendancePage },
+  ],
+  refs: [
+    { key: ROUTE_REF_PROJECTS, ref: ROUTE_PROJECTS },
+    { key: ROUTE_REF_CREATE_PROJECT, ref: ROUTE_CREATE_PROJECT },
+    { key: ROUTE_REF_WORK_ATTENDANCES, ref: ROUTE_WORK_ATTENDANCES },
+    { key: ROUTE_REF_WORK_ATTENDANCE, ref: ROUTE_WORK_ATTENDANCE },
+    { key: 'publicWorksPrograms.WorkAttendanceSearcher', ref: WorkAttendanceSearcher },
+    { key: 'publicWorksPrograms.ProgrammePicker', ref: ProgrammePicker },
+    { key: 'publicWorksPrograms.ProjectPicker', ref: ProjectPicker },
+    { key: 'publicWorksPrograms.ProjectWorkerPicker', ref: ProjectWorkerPicker },
+    { key: 'publicWorksPrograms.WorkAttendanceStatusPicker', ref: WorkAttendanceStatusPicker },
+  ],
+  // Items of the top-level "Public Works" menu (PublicWorksMainMenu)
+  [PUBLIC_WORKS_MAIN_MENU_CONTRIBUTION_KEY]: [
+    {
+      text: <FormattedMessage module={MODULE_NAME} id="menu.projects" />,
+      icon: <Build />,
+      route: `/${ROUTE_PROJECTS}`,
+      filter: (rights) => rights.includes(RIGHT_PROJECT_SEARCH),
+      id: 'publicWorksPrograms.projects',
+    },
+    {
+      text: <FormattedMessage module={MODULE_NAME} id="menu.createProject" />,
+      icon: <AddBox />,
+      route: `/${ROUTE_CREATE_PROJECT}`,
+      // the project form lives on social_protection's programme pages, which need benefit plan update
+      filter: (rights) => rights.includes(RIGHT_PROJECT_CREATE) && rights.includes(RIGHT_BENEFIT_PLAN_UPDATE),
+      id: 'publicWorksPrograms.createProject',
+    },
+    {
+      text: <FormattedMessage module={MODULE_NAME} id="menu.workAttendances" />,
+      icon: <EventNote />,
+      route: `/${ROUTE_WORK_ATTENDANCES}`,
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      id: 'publicWorksPrograms.workAttendances',
+    },
+    {
+      text: <FormattedMessage module={MODULE_NAME} id="menu.recordAttendance" />,
+      icon: <PlaylistAdd />,
+      route: `/${ROUTE_WORK_ATTENDANCE}`,
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_CREATE),
+      id: 'publicWorksPrograms.recordAttendance',
+    },
+  ],
+  [PROJECT_TABS_LABEL_CONTRIBUTION_KEY]: [ProjectWorkAttendanceTabLabel],
+  [PROJECT_TABS_PANEL_CONTRIBUTION_KEY]: [ProjectWorkAttendanceTabPanel],
+};
+
+export const PublicWorksProgramsModule = (cfg) => ({ ...DEFAULT_CONFIG, ...cfg });
