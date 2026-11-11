@@ -4,6 +4,15 @@ export const RIGHT_WORK_ATTENDANCE_SEARCH = 215001;
 export const RIGHT_WORK_ATTENDANCE_CREATE = 215002;
 export const RIGHT_WORK_ATTENDANCE_UPDATE = 215003;
 export const RIGHT_WORK_ATTENDANCE_DELETE = 215004;
+export const RIGHT_ACTIVITY_TYPE_CREATE = 215012;
+export const RIGHT_ACTIVITY_TYPE_UPDATE = 215013;
+export const RIGHT_ACTIVITY_TYPE_DELETE = 215014;
+export const RIGHT_PROJECT_ACTIVITY_SEARCH = 215021;
+export const RIGHT_PROJECT_ACTIVITY_CREATE = 215022;
+export const RIGHT_PROJECT_ACTIVITY_UPDATE = 215023;
+export const RIGHT_PROJECT_ACTIVITY_DELETE = 215024;
+// social_protection's own right to search activity types
+export const RIGHT_ACTIVITY_TYPE_SEARCH = 208001;
 // social_protection rights: project search, and benefit plan update (required by its Project page)
 export const RIGHT_PROJECT_SEARCH = 209001;
 export const RIGHT_PROJECT_CREATE = 209002;
@@ -20,17 +29,28 @@ export const ROUTE_PROJECTS = 'publicWorksPrograms/projects';
 export const ROUTE_REF_PROJECTS = 'publicWorksPrograms.route.projects';
 export const ROUTE_CREATE_PROJECT = 'publicWorksPrograms/projects/new';
 export const ROUTE_REF_CREATE_PROJECT = 'publicWorksPrograms.route.createProject';
+export const ROUTE_PROJECT_ACTIVITIES = 'publicWorksPrograms/activities';
+export const ROUTE_REF_PROJECT_ACTIVITIES = 'publicWorksPrograms.route.projectActivities';
+export const ROUTE_PROJECT_ACTIVITY = 'publicWorksPrograms/activities/activity';
+export const ROUTE_REF_PROJECT_ACTIVITY = 'publicWorksPrograms.route.projectActivity';
+export const ROUTE_ACTIVITY_TYPES = 'publicWorksPrograms/activityTypes';
+export const ROUTE_REF_ACTIVITY_TYPES = 'publicWorksPrograms.route.activityTypes';
 
 export const WORK_ATTENDANCE_STATUS_LIST = ['PRESENT', 'ABSENT', 'EXCUSED'];
 export const DEFAULT_WORK_ATTENDANCE_STATUS = 'PRESENT';
 export const ATTENDANCE_PROJECT_STATUS = 'IN_PROGRESS';
 export const PROJECT_STATUS_LIST = ['PREPARATION', 'IN_PROGRESS', 'COMPLETED'];
+export const PROJECT_ACTIVITY_STATUS_LIST = ['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
+export const DEFAULT_PROJECT_ACTIVITY_STATUS = 'PLANNED';
+// keep in step with the backend's project_activity_editable_project_statuses
+export const PROJECT_ACTIVITY_EDITABLE_PROJECT_STATUSES = ['PREPARATION', 'IN_PROGRESS'];
 export const MAX_HOURS_WORKED = 24;
 
 // social_protection's Project page tab contribution points
 export const PROJECT_TABS_LABEL_CONTRIBUTION_KEY = 'project.TabPanel.label';
 export const PROJECT_TABS_PANEL_CONTRIBUTION_KEY = 'project.TabPanel.panel';
 export const PROJECT_WORK_ATTENDANCE_TAB_VALUE = 'projectWorkAttendanceTab';
+export const PROJECT_ACTIVITIES_TAB_VALUE = 'projectActivitiesTab';
 
 export const CONTAINS_LOOKUP = 'Icontains';
 export const DEFAULT_DEBOUNCE_TIME = 500;

@@ -24,13 +24,16 @@ import {
 } from '../actions';
 import { ACTION_TYPE } from '../reducer';
 import WorkAttendanceHeadPanel from '../components/WorkAttendanceHeadPanel';
+import PrerequisiteNotice from '../components/PrerequisiteNotice';
 import { workerName } from '../pickers/ProjectWorkerPicker';
 import {
   DEFAULT_WORK_ATTENDANCE_STATUS,
   MODULE_NAME,
+  RIGHT_PROJECT_SEARCH,
   RIGHT_WORK_ATTENDANCE_CREATE,
   RIGHT_WORK_ATTENDANCE_DELETE,
   RIGHT_WORK_ATTENDANCE_UPDATE,
+  ROUTE_REF_PROJECTS,
   ROUTE_REF_WORK_ATTENDANCES,
 } from '../constants';
 
@@ -150,6 +153,17 @@ function WorkAttendancePage({
 
   return (rights.includes(RIGHT_WORK_ATTENDANCE_CREATE) || rights.includes(RIGHT_WORK_ATTENDANCE_UPDATE)) && (
     <div className={classes.page}>
+      {/* the project picker only offers projects that accept attendance */}
+      {!workAttendanceUuid && !projectFromState && (
+        <PrerequisiteNotice
+          countQuery="query { project(status: IN_PROGRESS, isDeleted: false, first: 1) { totalCount } }"
+          field="project"
+          messageKey="workAttendance.noProjectInProgress"
+          actionKey="workAttendance.openProjects"
+          actionRef={ROUTE_REF_PROJECTS}
+          canAct={rights.includes(RIGHT_PROJECT_SEARCH)}
+        />
+      )}
       <Form
         key={workAttendance?.id || 'new-work-attendance'}
         module={MODULE_NAME}

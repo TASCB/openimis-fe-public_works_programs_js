@@ -101,6 +101,7 @@ function WorkAttendanceSearcher({
   const headers = () => [
     ...(projectId ? [] : ['workAttendance.project']),
     'workAttendance.beneficiary',
+    'workAttendance.activity',
     'workAttendance.workDate',
     'workAttendance.status',
     'workAttendance.hoursWorked',
@@ -112,6 +113,7 @@ function WorkAttendanceSearcher({
   const itemFormatters = () => [
     ...(projectId ? [] : [(workAttendance) => workAttendance.project?.name]),
     (workAttendance) => workerName(workAttendance.beneficiary),
+    (workAttendance) => workAttendance.activity?.name,
     (workAttendance) => formatDateFromISO(modulesManager, intl, workAttendance.workDate),
     (workAttendance) => formatMessage(intl, MODULE_NAME, `workAttendance.status.${workAttendance.status}`),
     (workAttendance) => workAttendance.hoursWorked,
@@ -135,6 +137,7 @@ function WorkAttendanceSearcher({
   const sorts = () => [
     ...(projectId ? [] : [['project__name', true]]),
     ['beneficiary__individual__last_name', true],
+    ['activity__name', true],
     ['workDate', true],
     ['status', true],
     ['hoursWorked', true],

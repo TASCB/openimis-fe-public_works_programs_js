@@ -12,6 +12,7 @@ import {
 import { MAX_HOURS_WORKED, MODULE_NAME } from '../constants';
 import ProjectPicker from '../pickers/ProjectPicker';
 import ProjectWorkerPicker from '../pickers/ProjectWorkerPicker';
+import ProjectActivityPicker from '../pickers/ProjectActivityPicker';
 import WorkAttendanceStatusPicker from '../pickers/WorkAttendanceStatusPicker';
 
 const styles = (theme) => ({
@@ -32,7 +33,7 @@ class WorkAttendanceHeadPanel extends FormPanel {
             required
             readOnly={readOnly || isExisting || !!workAttendance?.projectLocked}
             value={workAttendance?.project}
-            onChange={(project) => this.updateAttributes({ project, beneficiary: null })}
+            onChange={(project) => this.updateAttributes({ project, beneficiary: null, activity: null })}
           />
         </Grid>
         <Grid item xs={4} className={classes.item}>
@@ -75,6 +76,14 @@ class WorkAttendanceHeadPanel extends FormPanel {
             displayZero
             value={workAttendance?.hoursWorked}
             onChange={(hoursWorked) => this.updateAttribute('hoursWorked', hoursWorked)}
+          />
+        </Grid>
+        <Grid item xs={4} className={classes.item}>
+          <ProjectActivityPicker
+            projectId={workAttendance?.project?.id}
+            readOnly={readOnly}
+            value={workAttendance?.activity}
+            onChange={(activity) => this.updateAttribute('activity', activity)}
           />
         </Grid>
         <Grid item xs={12} className={classes.item}>

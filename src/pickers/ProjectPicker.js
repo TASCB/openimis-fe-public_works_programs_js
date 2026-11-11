@@ -24,7 +24,7 @@ function ProjectPicker({
 
   const { isLoading, data, error } = useGraphqlQuery(
     `
-    query ProjectPicker($search: String, $status: String) {
+    query ProjectPicker($search: String, $status: ProjectStatus) {
       project(name_Icontains: $search, status: $status, isDeleted: false, first: 20, orderBy: "name") {
         edges {
           node {
@@ -32,6 +32,7 @@ function ProjectPicker({
             name
             status
             benefitPlan { id name }
+            location { id uuid code name type }
           }
         }
       }

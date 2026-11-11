@@ -29,8 +29,8 @@ function ProjectWorkerPicker({
 
   const { isLoading, data, error } = useGraphqlQuery(
     `
-    query ProjectWorkerPicker($projectId: UUID, $search: String) {
-      beneficiary(project_Id: $projectId, status: "ACTIVE", isDeleted: false, search: $search, first: 20) {
+    query ProjectWorkerPicker($projectId: ID, $search: String) {
+      beneficiary(project_Id: $projectId, status: ACTIVE, isDeleted: false, search: $search, first: 20) {
         edges {
           node {
             id

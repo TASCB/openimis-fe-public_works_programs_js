@@ -10,7 +10,14 @@ import {
   Helmet, formatMessage, useHistory, useModulesManager,
 } from '@openimis/fe-core';
 import ProgrammePicker from '../pickers/ProgrammePicker';
-import { MODULE_NAME, RIGHT_BENEFIT_PLAN_UPDATE, RIGHT_PROJECT_CREATE } from '../constants';
+import PrerequisiteNotice from '../components/PrerequisiteNotice';
+import {
+  MODULE_NAME,
+  RIGHT_ACTIVITY_TYPE_CREATE,
+  RIGHT_BENEFIT_PLAN_UPDATE,
+  RIGHT_PROJECT_CREATE,
+  ROUTE_REF_ACTIVITY_TYPES,
+} from '../constants';
 
 const styles = (theme) => ({
   page: theme.page,
@@ -37,6 +44,15 @@ function CreateProjectPage({ intl, classes, rights }) {
   return (
     <div className={classes.page}>
       <Helmet title={formatMessage(intl, MODULE_NAME, 'createProject.helmet')} />
+      {/* every project must be classified with an activity type, so they have to exist first */}
+      <PrerequisiteNotice
+        countQuery="query { activity(isDeleted: false, first: 1) { totalCount } }"
+        field="activity"
+        messageKey="createProject.noActivityTypes"
+        actionKey="createProject.addActivityTypes"
+        actionRef={ROUTE_REF_ACTIVITY_TYPES}
+        canAct={rights.includes(RIGHT_ACTIVITY_TYPE_CREATE)}
+      />
       <Paper className={classes.paper}>
         <Grid container className={classes.title}>
           <Typography variant="h6">{formatMessage(intl, MODULE_NAME, 'createProject.title')}</Typography>
