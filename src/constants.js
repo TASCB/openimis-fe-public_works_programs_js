@@ -1,5 +1,6 @@
 export const MODULE_NAME = 'publicWorksPrograms';
 
+export const RIGHT_PWP_SETTINGS_MANAGE = 215013;
 export const RIGHT_WORK_ATTENDANCE_SEARCH = 215001;
 export const RIGHT_WORK_ATTENDANCE_CREATE = 215002;
 export const RIGHT_WORK_ATTENDANCE_UPDATE = 215003;
