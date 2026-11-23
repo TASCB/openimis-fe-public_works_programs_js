@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import {
-  Button, Checkbox, CircularProgress, FormControlLabel, Grid, MenuItem, Paper,
-  Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Button, CircularProgress, Grid, MenuItem, Paper,
+  TextField, Typography,
 } from '@material-ui/core';
 import { useHistory, useModulesManager, graphqlWithVariables } from '@openimis/fe-core';
+import PwpHouseholdRegistration from '../components/PwpHouseholdRegistration';
 
 const QUERY = `query PwpWorkspace($programmeId: UUID, $spdId: UUID, $musterId: UUID, $search: String, $offset: Int, $benefitPlanId: UUID) {
   pwpWorkspace(programmeId: $programmeId, spdId: $spdId, musterId: $musterId, search: $search, offset: $offset, benefitPlanId: $benefitPlanId)
@@ -29,9 +30,6 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
   const programmeId = benefitPlanId ? workspace.programme_id : chosenProgrammeId;
   const [spdId, setSpdId] = useState('');
   const [musterId, setMusterId] = useState('');
-  const [search, setSearch] = useState('');
-  const [offset, setOffset] = useState(0);
-  const [selected, setSelected] = useState([]);
   const [programme, setProgramme] = useState(emptyProgramme);
   const [spd, setSpd] = useState({});
   const [showProgramme, setShowProgramme] = useState(false);
@@ -63,21 +61,21 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
 
   const load = useCallback(async () => {
     const result = await request(QUERY, { programmeId: chosenProgrammeId || null, spdId: spdId || null,
-      musterId: musterId || null, search, offset, benefitPlanId });
+      musterId: musterId || null, benefitPlanId });
     setWorkspace(result?.pwpWorkspace || {});
-  }, [request, chosenProgrammeId, spdId, musterId, search, offset, benefitPlanId]);
+  }, [request, chosenProgrammeId, spdId, musterId, benefitPlanId]);
 
   useEffect(() => {
     let active = true;
     setBusy(true);
     setError('');
     request(QUERY, { programmeId: chosenProgrammeId || null, spdId: spdId || null,
-      musterId: musterId || null, search, offset, benefitPlanId }).then((result) => {
+      musterId: musterId || null, benefitPlanId }).then((result) => {
       if (active) setWorkspace(result?.pwpWorkspace || {});
     }).catch((failure) => { if (active) setError(failure.message); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [request, chosenProgrammeId, spdId, musterId, search, offset, benefitPlanId]);
+  }, [request, chosenProgrammeId, spdId, musterId, benefitPlanId]);
 
   useEffect(() => {
     const values = {};
@@ -120,8 +118,6 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
   const programmeLocations = workspace.programme_locations || [];
   const registrationDistricts = programmeLocations.filter((location) => location.type === 'D' &&
     (location.id === programme.location_id || String(location.parent_id) === programme.location_id));
-  const eligibleHouseholds = workspace.eligible_households || [];
-  const registrationRemaining = workspace.registration_remaining ?? 0;
   const locationField = (value, onChange) => <Field select label="Location" value={value} onChange={onChange}>
     {locations.map((location) => <MenuItem key={location.id} value={location.id}>{location.label}</MenuItem>)}
   </Field>;
@@ -134,7 +130,7 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
       {busy && <CircularProgress size={24} />}
       <Paper style={{ padding: 20, marginTop: 16 }}>
         {!benefitPlanId && <Field select disabled={busy} label="Public works programme" value={programmeId} onChange={(id) => {
-          setProgrammeId(id); setProgramme(emptyProgramme); setShowProgramme(false); setSpdId(''); setMusterId(''); setSelected([]); setOffset(0);
+          setProgrammeId(id); setProgramme(emptyProgramme); setShowProgramme(false); setSpdId(''); setMusterId('');
           setWorkspace((old) => ({ programmes: old.programmes, locations: old.locations, programme_locations: old.programme_locations, permissions: old.permissions }));
         }}>
           {(workspace.programmes || []).map((item) => <MenuItem key={item.id} value={item.id}>{item.code} — {item.name}{item.is_active ? "" : " (draft)"}</MenuItem>)}
@@ -184,8 +180,6 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
             if (result) {
               setShowProgramme(false);
               setProgramme(emptyProgramme);
-              setSelected([]);
-              setOffset(0);
               if (!benefitPlanId) setProgrammeId(result.id);
             }
           }}>{editingCriteria ? "Save registration criteria" : isDraft ? "Activate programme" : "Create programme"}</Button>
@@ -208,31 +202,7 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
       </Paper>
       {programmeId && !isDraft && showRegistration && !editingCriteria && (
         <Paper style={{ padding: 20, marginTop: 16 }}>
-          <Typography variant="h6">Household registration</Typography>
-          {workspace.registration_limit != null && <Typography>
-            {(workspace.registration_limit - registrationRemaining).toLocaleString()} of {workspace.registration_limit.toLocaleString()} households registered
-          </Typography>}
-          {permissions.capture && registrationRemaining > 0 && <>
-            <Field label="Search household code" value={search} onChange={(value) => { setSearch(value); setOffset(0); setSelected([]); }} />
-            {eligibleHouseholds.length > 0 && <Button disabled={busy}
-              onClick={() => setSelected(eligibleHouseholds.slice(0, registrationRemaining).map((household) => household.id))}>
-              Select eligible households on this page
-            </Button>}
-            {eligibleHouseholds.map((household) => <FormControlLabel key={household.id}
-              control={<Checkbox checked={selected.includes(household.id)} onChange={(_, checked) => setSelected(
-                checked ? [...selected, household.id] : selected.filter((id) => id !== household.id),
-              )} />} label={`${household.code} · PMT ${household.pmt_score}`} />)}
-            <div><Button disabled={busy || !selected.length || selected.length > registrationRemaining} variant="contained" color="primary" onClick={async () => {
-              if (await act('register_households', { programme_id: programmeId, household_ids: selected })) {
-                setSelected([]);
-                setOffset(0);
-              }
-            }}>Register selected households</Button>
-              <Button disabled={busy || !offset} onClick={() => { setSelected([]); setOffset(Math.max(0, offset - 500)); }}>Previous households</Button>
-              <Button disabled={busy || workspace.next_offset == null} onClick={() => { setSelected([]); setOffset(workspace.next_offset); }}>More households</Button></div>
-          </>}
-          <Table size="small"><TableHead><TableRow><TableCell>Registered household</TableCell><TableCell>PMT at registration</TableCell></TableRow></TableHead>
-            <TableBody>{workspace.enrollments?.map((item) => <TableRow key={item.id}><TableCell>{item.code}</TableCell><TableCell>{item.pmt_score}</TableCell></TableRow>)}</TableBody></Table>
+          <PwpHouseholdRegistration key={programmeId} request={request} programmeId={programmeId} onRegistered={load} />
         </Paper>
       )}
       {!benefitPlanId && programmeId && !isDraft && <>
