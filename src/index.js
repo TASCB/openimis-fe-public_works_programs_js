@@ -11,6 +11,8 @@ import messages_en from './translations/en.json';
 import reducer from './reducer';
 import PublicWorksMainMenu from './menu/PublicWorksMainMenu';
 import ProjectsPage from './pages/ProjectsPage';
+import PwpWorkspacePage from './pages/PwpWorkspacePage';
+import PwpSettingsPage from './pages/PwpSettingsPage';
 import CreateProjectPage from './pages/CreateProjectPage';
 import WorkAttendancesPage from './pages/WorkAttendancesPage';
 import WorkAttendancePage from './pages/WorkAttendancePage';
@@ -29,6 +31,7 @@ import {
   ProjectWorkAttendanceTabLabel,
   ProjectWorkAttendanceTabPanel,
 } from './components/ProjectWorkAttendanceTab';
+import { BenefitPlanRegistrationTabLabel, BenefitPlanRegistrationTabPanel } from './components/BenefitPlanRegistrationTab';
 import ProgrammePicker from './pickers/ProgrammePicker';
 import ProjectPicker from './pickers/ProjectPicker';
 import ProjectWorkerPicker from './pickers/ProjectWorkerPicker';
@@ -45,6 +48,7 @@ import {
   RIGHT_ACTIVITY_TYPE_UPDATE,
   RIGHT_BENEFIT_PLAN_UPDATE,
   RIGHT_PROJECT_ACTIVITY_SEARCH,
+  RIGHT_PWP_SETTINGS_MANAGE,
   RIGHT_PROJECT_CREATE,
   RIGHT_PROJECT_SEARCH,
   RIGHT_WORK_ATTENDANCE_CREATE,
@@ -70,6 +74,8 @@ const DEFAULT_CONFIG = {
   reducers: [{ key: MODULE_NAME, reducer }],
   'core.MainMenu': [{ name: PUBLIC_WORKS_MAIN_MENU_ID, component: PublicWorksMainMenu }],
   'core.Router': [
+    { path: 'publicWorksPrograms/workspace', component: PwpWorkspacePage },
+    { path: 'publicWorksPrograms/settings', component: PwpSettingsPage },
     { path: ROUTE_PROJECTS, component: ProjectsPage },
     { path: ROUTE_CREATE_PROJECT, component: CreateProjectPage },
     { path: ROUTE_WORK_ATTENDANCES, component: WorkAttendancesPage },
@@ -97,6 +103,20 @@ const DEFAULT_CONFIG = {
   ],
   // Items of the top-level "Public Works" menu (PublicWorksMainMenu)
   [PUBLIC_WORKS_MAIN_MENU_CONTRIBUTION_KEY]: [
+    {
+      text: 'Wage & working-day settings',
+      icon: <Build />,
+      route: '/publicWorksPrograms/settings',
+      filter: (rights) => rights.includes(RIGHT_PWP_SETTINGS_MANAGE),
+      id: 'publicWorksPrograms.settings',
+    },
+    {
+      text: 'SPDs, attendance & payroll',
+      icon: <Build />,
+      route: '/publicWorksPrograms/workspace',
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      id: 'publicWorksPrograms.workspace',
+    },
     {
       text: <FormattedMessage module={MODULE_NAME} id="menu.projects" />,
       icon: <Build />,
@@ -143,6 +163,8 @@ const DEFAULT_CONFIG = {
       id: 'publicWorksPrograms.recordAttendance',
     },
   ],
+  'benefitPlan.TabPanel.label': [BenefitPlanRegistrationTabLabel],
+  'benefitPlan.TabPanel.panel': [BenefitPlanRegistrationTabPanel],
   [PROJECT_TABS_LABEL_CONTRIBUTION_KEY]: [ProjectActivitiesTabLabel, ProjectWorkAttendanceTabLabel],
   [PROJECT_TABS_PANEL_CONTRIBUTION_KEY]: [ProjectActivitiesTabPanel, ProjectWorkAttendanceTabPanel],
 };
