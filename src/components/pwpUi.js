@@ -1,0 +1,179 @@
+/* eslint-disable camelcase */
+import React, { useState } from 'react';
+import {
+  Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Grid, IconButton,
+  Paper, Step, StepLabel, Stepper, TextField, Typography,
+} from '@material-ui/core';
+import { makeStyles } from '@material-ui/core/styles';
+import { ChevronLeft } from '@material-ui/icons';
+
+/*
+ * Building blocks shared by the Public Works pages, so programme, subproject, participant and muster screens look
+ * and behave the same: titled panels, one set of status words and colours, the subproject's step tracker, and the
+ * PAA → TMU approve / return controls.
+ */
+
+export const useStyles = makeStyles((theme) => ({
+  page: theme.page,
+  paper: theme.paper.paper,
+  header: { ...theme.paper.header, padding: theme.spacing(1.5, 2), minHeight: 56 },
+  headerTitle: { paddingLeft: theme.spacing(0.5) },
+  item: theme.paper.item,
+  body: { padding: theme.spacing(2, 2.5) },
+}));
+
+/** A titled panel styled like fe-core's Form and Searcher panels (header bar, divider, body). */
+export function Section({
+  title, subtitle, back, actions, className, children,
+}) {
+  const classes = useStyles();
+  return <Paper className={`${classes.paper} ${className || ''}`}>
+    <Grid container alignItems="center" className={classes.header}>
+      <Grid item xs={8}>
+        <Grid container alignItems="center">
+          {back && <Grid item><IconButton aria-label="Back" onClick={back}><ChevronLeft /></IconButton></Grid>}
+          <Grid item className={back ? undefined : classes.headerTitle}>
+            <Typography variant="h6">{title}</Typography>
+            {subtitle && <Typography variant="body2" color="textSecondary">{subtitle}</Typography>}
+          </Grid>
+        </Grid>
+      </Grid>
+      {actions && <Grid item xs={4}><Grid container justify="flex-end" spacing={1}>{actions}</Grid></Grid>}
+    </Grid>
+    <Divider />
+    <div className={classes.body}>{children}</div>
+  </Paper>;
+}
+
+/** One label and value, as in the summary blocks of every PWP page. */
+export function Fact({ label, children, xs = 12, md = 4 }) {
+  return <Grid item xs={xs} md={md}>
+    <Typography variant="caption" color="textSecondary" display="block">{label}</Typography>
+    <Typography variant="body2" component="div">{children ?? '—'}</Typography>
+  </Grid>;
+}
+
+export const STATUS = {
+  DRAFT: { label: 'Draft', background: '#eceff1' },
+  PAA_REVIEW: { label: 'Awaiting PAA review', background: '#fff3e0' },
+  TMU_REVIEW: { label: 'Awaiting TMU review', background: '#fff3e0' },
+  APPROVED: { label: 'Approved', background: '#e8f5e9' },
+  RETURNED: { label: 'Returned for correction', background: '#ffebee' },
+  NONE: { label: 'Not started', background: '#eceff1' },
+};
+
+export function StatusChip({ status, label }) {
+  const known = STATUS[status || 'NONE'] || { label: status, background: '#eceff1' };
+  return <Chip size="small" label={label || known.label} style={{ background: known.background }} />;
+}
+
+export const STEPS = [
+  { key: 'spd', label: 'Subproject approved', short: 'Subproject review' },
+  { key: 'participants', label: 'Participants registered', short: 'Register participants' },
+  { key: 'review', label: 'Participant list approved', short: 'Participant list review' },
+  { key: 'attendance', label: 'Muster rolls & attendance', short: 'Attendance' },
+];
+
+/** Where a subproject is in its flow; `step` is 1-4 as the backend counts it. */
+export function FlowStepper({ step, captions = [] }) {
+  return <Stepper activeStep={step - 1} alternativeLabel style={{ padding: '16px 0 8px' }}>
+    {STEPS.map((item, index) => <Step key={item.key} completed={index < step - 1}>
+      <StepLabel optional={captions[index]
+        ? <Typography variant="caption" color="textSecondary" display="block" align="center">{captions[index]}</Typography>
+        : undefined}>{item.label}</StepLabel>
+    </Step>)}
+  </Stepper>;
+}
+
+const DAY = { day: 'numeric', month: 'short', year: 'numeric' };
+export const formatDate = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString(undefined, DAY) : '');
+export const formatDateTime = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { ...DAY, hour: '2-digit', minute: '2-digit' }) : '');
+export const formatPeriod = (start, end) => `${formatDate(start)} – ${formatDate(end)}`;
+export const formatMonth = (year, month) => new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+export const formatMoney = (value) => (value == null || value === '' ? '' : Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+export const plural = (count, word, many = `${word}s`) => `${Number(count || 0).toLocaleString()} ${count === 1 ? word : many}`;
+export const personName = (person) => [person.first_name, person.last_name].filter(Boolean).join(' ');
+
+/** The backend refuses with a Python list as the message: ['Household X must ...']. */
+export function pwpMessage(message) {
+  const match = /^\[\s*(['"])([\s\S]*)\1\s*\]$/.exec(String(message || '').trim());
+  return match ? match[2].replace(/\\(['"])/g, '$1') : message;
+}
+
+export function Notice({ error, notice }) {
+  return <>
+    {notice && <Typography role="status" color="primary" gutterBottom>{notice}</Typography>}
+    {error && <Typography role="alert" color="error" gutterBottom>{error}</Typography>}
+  </>;
+}
+
+/** The latest return comment for an object, shown above its form so the maker fixes what was asked. */
+export function ReturnedNote({ event }) {
+  if (!event) return null;
+  return <Paper variant="outlined" style={{ padding: 12, margin: '0 0 16px', borderColor: '#f57c00' }}>
+    <Typography variant="body2"><strong>Returned by {event.by}</strong> on {formatDateTime(event.at)}:</Typography>
+    <Typography variant="body2" style={{ whiteSpace: 'pre-wrap' }}>{event.comment}</Typography>
+  </Paper>;
+}
+
+/**
+ * PAA then TMU review of a subproject, its participant list or a muster roll. Shows the buttons the user may press
+ * at the current stage, or who has to act next.
+ */
+export function ReviewActions({
+  status, permissions, what, busy, onDecide,
+}) {
+  const [returning, setReturning] = useState(false);
+  const [comment, setComment] = useState('');
+  const stage = { PAA_REVIEW: 'paa', TMU_REVIEW: 'tmu' }[status];
+  if (!stage) return null;
+  const who = stage.toUpperCase();
+  const decide = async (decision) => {
+    const ok = await onDecide(stage, decision, comment);
+    if (ok !== false) { setReturning(false); setComment(''); }
+  };
+  if (!permissions?.[stage]) {
+    return <Typography variant="body2" color="textSecondary">
+      Waiting for a {who} officer to approve the {what} or return it for correction.
+    </Typography>;
+  }
+  return <>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Button variant="contained" color="primary" disabled={busy} onClick={() => decide('APPROVED')}>
+        Approve as {who}
+      </Button>
+      <Button variant="outlined" disabled={busy} onClick={() => setReturning(true)}>Return for correction</Button>
+      {stage === 'tmu' && <Typography variant="caption" color="textSecondary">
+        The TMU approval must come from a different officer than the PAA approval.
+      </Typography>}
+    </div>
+    <Dialog open={returning} onClose={() => setReturning(false)} fullWidth maxWidth="sm">
+      <DialogTitle>Return the {what}</DialogTitle>
+      <DialogContent>
+        <DialogContentText>Explain what must be corrected. The {what} goes back to the facilitator.</DialogContentText>
+        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label="Comments" value={comment}
+          onChange={(event) => setComment(event.target.value)} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setReturning(false)}>Cancel</Button>
+        <Button color="primary" variant="contained" disabled={busy || !comment.trim()} onClick={() => decide('RETURNED')}>
+          Return
+        </Button>
+      </DialogActions>
+    </Dialog>
+  </>;
+}
+
+/** A question asked before an action that changes records, worded the same way on every page. */
+export function Confirm({
+  open, title, children, confirm, onCancel, onConfirm, busy,
+}) {
+  return <Dialog open={open} onClose={onCancel}>
+    <DialogTitle>{title}</DialogTitle>
+    <DialogContent><DialogContentText component="div">{children}</DialogContentText></DialogContent>
+    <DialogActions>
+      <Button onClick={onCancel}>Cancel</Button>
+      <Button color="primary" variant="contained" disabled={busy} onClick={onConfirm}>{confirm}</Button>
+    </DialogActions>
+  </Dialog>;
+}

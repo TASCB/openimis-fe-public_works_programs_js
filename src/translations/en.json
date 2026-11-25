@@ -131,7 +131,14 @@
     "programmeLocations.outcome": "Outcome",
     "programmeLocations.added": "Added",
     "programmeLocations.removed": "Removed",
-    "programmeLocations.comments": "Comments"
+    "programmeLocations.comments": "Comments",
+    "subprojects.name": "Subproject",
+    "subprojects.programme": "Programme",
+    "subprojects.location": "Location",
+    "subprojects.period": "Period",
+    "subprojects.stage": "Stage",
+    "subprojects.participants": "Participants",
+    "subprojects.musters": "Muster rolls"
   },
   "socialProtection": {
     "project.activity": "Activity type",

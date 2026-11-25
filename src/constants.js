@@ -65,3 +65,9 @@ export const RIGHT_PWP_CAPTURE = 215006;
 export const RIGHT_PWP_LOCATION_SUBMIT = 215007;
 export const RIGHT_PWP_LOCATION_APPROVE = 215008;
 export const RIGHT_BENEFIT_PLAN_SEARCH = 160001;
+// subprojects (SPDs): list, one subproject with its participants and muster rolls
+export const ROUTE_SUBPROJECTS = 'publicWorksPrograms/subprojects';
+export const ROUTE_REF_SUBPROJECTS = 'publicWorksPrograms.route.subprojects';
+export const ROUTE_SUBPROJECT = 'publicWorksPrograms/subprojects/subproject';
+export const ROUTE_REF_SUBPROJECT = 'publicWorksPrograms.route.subproject';
+export const ROUTE_WORKSPACE = 'publicWorksPrograms/workspace';

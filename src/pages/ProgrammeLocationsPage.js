@@ -2,16 +2,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Breadcrumbs, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText,
-  DialogTitle, Divider, Grid, IconButton, Link, List, ListItem, ListItemIcon, ListItemSecondaryAction, ListItemText,
+  DialogTitle, Grid, IconButton, Link, List, ListItem, ListItemIcon, ListItemSecondaryAction, ListItemText,
   Paper, TextField, Tooltip, Typography,
 } from '@material-ui/core';
-import { makeStyles } from '@material-ui/core/styles';
-import { ChevronLeft, ChevronRight, OpenInNew } from '@material-ui/icons';
+import { ChevronRight, OpenInNew } from '@material-ui/icons';
 import {
   Helmet, Searcher, Table, TextInput, historyPush, useHistory, useModulesManager,
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
-import { pwpMessage } from '../components/PwpHouseholdRegistration';
+import { Section, pwpMessage, useStyles } from '../components/pwpUi';
 import { MODULE_NAME, ROUTE_REF_PROGRAMME_LOCATIONS } from '../constants';
 
 /*
@@ -28,35 +27,6 @@ const STATUS = {
   PENDING: 'Awaiting review', APPROVED: 'Approved', RETURNED: 'Returned', WITHDRAWN: 'Withdrawn',
 };
 const when = (value) => (value ? new Date(value).toLocaleString() : '');
-
-const useStyles = makeStyles((theme) => ({
-  page: theme.page,
-  paper: theme.paper.paper,
-  header: { ...theme.paper.header, padding: theme.spacing(1.5, 2), minHeight: 56 },
-  headerTitle: { paddingLeft: theme.spacing(0.5) },
-  item: theme.paper.item,
-  body: { padding: theme.spacing(2, 2.5) },
-}));
-
-/** A titled panel styled like fe-core's Form and Searcher panels (header bar, divider, body). */
-function Section({
-  title, back, actions, className, children,
-}) {
-  const classes = useStyles();
-  return <Paper className={`${classes.paper} ${className || ''}`}>
-    <Grid container alignItems="center" className={classes.header}>
-      <Grid item xs={8}>
-        <Grid container alignItems="center">
-          {back && <Grid item><IconButton onClick={back}><ChevronLeft /></IconButton></Grid>}
-          <Grid item className={back ? undefined : classes.headerTitle}><Typography variant="h6">{title}</Typography></Grid>
-        </Grid>
-      </Grid>
-      {actions && <Grid item xs={4}><Grid container justify="flex-end">{actions}</Grid></Grid>}
-    </Grid>
-    <Divider />
-    <div className={classes.body}>{children}</div>
-  </Paper>;
-}
 
 function LocationChips({ locations, color, empty, onDelete }) {
   if (!locations?.length) return <Typography variant="body2" color="textSecondary">{empty}</Typography>;

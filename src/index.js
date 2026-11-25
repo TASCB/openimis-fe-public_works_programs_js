@@ -4,7 +4,7 @@
 import React from 'react';
 import flatten from 'flat';
 import {
-  Assignment, Build, Category, EventNote, Room,
+  Assignment, Build, Category, EventNote, Room, Work,
 } from '@material-ui/icons';
 import { FormattedMessage } from '@openimis/fe-core';
 import messages_en from './translations/en.json';
@@ -14,6 +14,8 @@ import ProjectsPage from './pages/ProjectsPage';
 import PwpWorkspacePage from './pages/PwpWorkspacePage';
 import PwpSettingsPage from './pages/PwpSettingsPage';
 import ProgrammeLocationsPage from './pages/ProgrammeLocationsPage';
+import SubprojectsPage from './pages/SubprojectsPage';
+import SubprojectPage from './pages/SubprojectPage';
 import CreateProjectPage from './pages/CreateProjectPage';
 import WorkAttendancesPage from './pages/WorkAttendancesPage';
 import WorkAttendancePage from './pages/WorkAttendancePage';
@@ -63,6 +65,10 @@ import {
   ROUTE_PROGRAMME_LOCATIONS,
   ROUTE_REF_ACTIVITY_TYPES,
   ROUTE_REF_PROGRAMME_LOCATIONS,
+  ROUTE_REF_SUBPROJECT,
+  ROUTE_REF_SUBPROJECTS,
+  ROUTE_SUBPROJECT,
+  ROUTE_SUBPROJECTS,
   ROUTE_REF_PROJECT_ACTIVITIES,
   ROUTE_REF_PROJECT_ACTIVITY,
   ROUTE_PROJECTS,
@@ -80,6 +86,8 @@ const DEFAULT_CONFIG = {
   'core.MainMenu': [{ name: PUBLIC_WORKS_MAIN_MENU_ID, component: PublicWorksMainMenu }],
   'core.Router': [
     { path: 'publicWorksPrograms/workspace', component: PwpWorkspacePage },
+    { path: ROUTE_SUBPROJECTS, component: SubprojectsPage },
+    { path: `${ROUTE_SUBPROJECT}/:spd_uuid`, component: SubprojectPage },
     { path: 'publicWorksPrograms/settings', component: PwpSettingsPage },
     { path: ROUTE_PROGRAMME_LOCATIONS, component: ProgrammeLocationsPage },
     { path: `${ROUTE_PROGRAMME_LOCATIONS}/:benefit_plan_uuid`, component: ProgrammeLocationsPage },
@@ -94,6 +102,8 @@ const DEFAULT_CONFIG = {
   refs: [
     { key: ROUTE_REF_PROJECTS, ref: ROUTE_PROJECTS },
     { key: ROUTE_REF_PROGRAMME_LOCATIONS, ref: ROUTE_PROGRAMME_LOCATIONS },
+    { key: ROUTE_REF_SUBPROJECTS, ref: ROUTE_SUBPROJECTS },
+    { key: ROUTE_REF_SUBPROJECT, ref: ROUTE_SUBPROJECT },
     { key: ROUTE_REF_CREATE_PROJECT, ref: ROUTE_CREATE_PROJECT },
     { key: ROUTE_REF_WORK_ATTENDANCES, ref: ROUTE_WORK_ATTENDANCES },
     { key: ROUTE_REF_WORK_ATTENDANCE, ref: ROUTE_WORK_ATTENDANCE },
@@ -128,18 +138,25 @@ const DEFAULT_CONFIG = {
       id: 'publicWorksPrograms.programmeLocations',
     },
     {
+      text: 'Subprojects',
+      icon: <Work />,
+      route: `/${ROUTE_SUBPROJECTS}`,
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      id: 'publicWorksPrograms.subprojects',
+    },
+    {
+      text: 'Attendance & payroll',
+      icon: <EventNote />,
+      route: '/publicWorksPrograms/workspace',
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      id: 'publicWorksPrograms.workspace',
+    },
+    {
       text: 'Wage & working-day settings',
       icon: <Build />,
       route: '/publicWorksPrograms/settings',
       filter: (rights) => rights.includes(RIGHT_PWP_SETTINGS_MANAGE),
       id: 'publicWorksPrograms.settings',
-    },
-    {
-      text: 'SPDs, attendance & payroll',
-      icon: <Build />,
-      route: '/publicWorksPrograms/workspace',
-      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
-      id: 'publicWorksPrograms.workspace',
     },
     {
       text: <FormattedMessage module={MODULE_NAME} id="menu.projects" />,

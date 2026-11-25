@@ -26,16 +26,15 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
   const history = useHistory();
   const modulesManager = useModulesManager();
   const [workspace, setWorkspace] = useState({});
-  const [chosenProgrammeId, setProgrammeId] = useState('');
+  // opened from a subproject's muster roll: /workspace?programme=…&spd=…&muster=…
+  const [linked] = useState(() => new URLSearchParams(window.location.search));
+  const [chosenProgrammeId, setProgrammeId] = useState(linked.get('programme') || '');
   const programmeId = benefitPlanId ? workspace.programme_id : chosenProgrammeId;
-  const [spdId, setSpdId] = useState('');
-  const [musterId, setMusterId] = useState('');
+  const [spdId, setSpdId] = useState(linked.get('spd') || '');
+  const [musterId, setMusterId] = useState(linked.get('muster') || '');
   const [programme, setProgramme] = useState(emptyProgramme);
-  const [spd, setSpd] = useState({});
   const [showProgramme, setShowProgramme] = useState(false);
-  const [showSpd, setShowSpd] = useState(false);
   const [payroll, setPayroll] = useState({});
-  const [period, setPeriod] = useState('');
   const [workDate, setWorkDate] = useState('');
   const [entries, setEntries] = useState({});
   const [comment, setComment] = useState('');
@@ -114,17 +113,13 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
     </Grid>
   );
 
-  const locations = workspace.locations || [];
   const programmeLocations = workspace.programme_locations || [];
   const registrationDistricts = programmeLocations.filter((location) => location.type === 'D' &&
     (location.id === programme.location_id || String(location.parent_id) === programme.location_id));
-  const locationField = (value, onChange) => <Field select label="Location" value={value} onChange={onChange}>
-    {locations.map((location) => <MenuItem key={location.id} value={location.id}>{location.label}</MenuItem>)}
-  </Field>;
 
   return (
     <div style={{ padding: 24 }}>
-      {!benefitPlanId && <Typography variant="h5">Public works operations</Typography>}
+      {!benefitPlanId && <Typography variant="h5">Attendance &amp; payroll</Typography>}
       {error && <Typography role="alert" color="error">{error}</Typography>}
       {notice && <Typography role="status" color="primary">{notice}</Typography>}
       {busy && <CircularProgress size={24} />}
@@ -208,55 +203,30 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
       )}
       {!benefitPlanId && programmeId && !isDraft && <>
         <Paper style={{ padding: 20, marginTop: 16 }}>
-          <Typography variant="h6">Capture SPDs and approvals</Typography>
-          {permissions.capture && <Button onClick={() => { setSpd({}); setShowSpd(!showSpd); }}>Capture SPDs</Button>}
-          {showSpd && <>
-            {['name', 'sector', 'description', 'start_date', 'end_date', 'budget'].map((key) => <Field key={key}
-              label={key.replace(/_/g, ' ')} value={spd[key]} type={key.endsWith('date') ? 'date' : key === 'budget' ? 'number' : 'text'}
-              onChange={(value) => setSpd({ ...spd, [key]: value })} />)}
-            {locationField(spd.location_id, (value) => setSpd({ ...spd, location_id: value }))}
-            <Button disabled={busy} color="primary" variant="contained" onClick={async () => {
-              const data = { ...spd, programme_id: programmeId, capture_source: 'WEB',
-                client_reference: spd.client_reference || window.crypto.randomUUID() };
-              setSpd(data);
-              if (await act('capture_spd', data)) { setShowSpd(false); setSpd({}); }
-            }}>Submit SPDs to PAA</Button>
-          </>}
-          <Field select disabled={busy} label="Subproject" value={spdId} onChange={(id) => { setSpdId(id); setMusterId(''); setSpd({}); }}>
+          <Typography variant="h6">Subproject</Typography>
+          <Typography variant="body2" color="textSecondary">
+            Subprojects, their participants and their muster rolls are created and approved on the Subprojects page.
+            Here you capture attendance and generate payroll for a muster roll.
+          </Typography>
+          <Field select disabled={busy} label="Subproject" value={spdId} onChange={(id) => { setSpdId(id); setMusterId(''); }}>
             {workspace.spds?.map((item) => <MenuItem key={item.id} value={item.id}>{item.name} · {item.status}</MenuItem>)}
           </Field>
-          {selectedSpd && <>
-            <Typography>{selectedSpd.sector} · {selectedSpd.start_date} to {selectedSpd.end_date} · Budget {selectedSpd.budget} · {selectedSpd.capture_source}</Typography>
-            <Typography>{selectedSpd.description}</Typography>
-            <Field label="Review / correction comment" value={comment} onChange={setComment} />
-            {decisions(selectedSpd, 'spd')}
-            {selectedSpd.status === 'RETURNED' && permissions.capture && <>
-              {['name', 'sector', 'description', 'budget', 'start_date', 'end_date'].map((key) => <Field key={key}
-                label={`Corrected ${key.replace(/_/g, ' ')}`} value={spd[key] ?? selectedSpd[key]}
-                type={key.endsWith('date') ? 'date' : key === 'budget' ? 'number' : 'text'}
-                onChange={(value) => setSpd({ ...spd, [key]: value })} />)}
-              <Button disabled={busy} onClick={() => act('resubmit_spd', { ...spd, id: selectedSpd.id,
-                comment })}>Resubmit to PAA</Button>
-            </>}
-          </>}
+          {selectedSpd && <Button color="primary" onClick={() => history.push(`/publicWorksPrograms/subprojects/subproject/${spdId}`)}>
+            Open subproject page
+          </Button>}
         </Paper>
         {selectedSpd && <Paper style={{ padding: 20, marginTop: 16 }}>
-          <Typography variant="h6">3. Muster rolls, attendance and payroll</Typography>
-          {permissions.capture && selectedSpd.status === 'APPROVED' && <>
-            <Field type="month" label="Attendance period" value={period} onChange={setPeriod} />
-            <Button disabled={busy || !period} onClick={async () => {
-              const [year, month] = period.split('-').map(Number);
-              const result = await act('create_muster', { spd_id: spdId, year, month });
-              if (result) setMusterId(result.id);
-            }}>Create monthly muster roll</Button>
-          </>}
+          <Typography variant="h6">Attendance and payroll</Typography>
           <Field select disabled={busy} label="Muster roll" value={musterId} onChange={setMusterId}>
             {workspace.musters?.map((item) => <MenuItem key={item.id} value={item.id}>{item.year}-{String(item.month).padStart(2, '0')} · {item.status}</MenuItem>)}
           </Field>
           {workspace.muster && <>
             <Typography>Status: {workspace.muster.status} · Daily wage snapshot: {workspace.muster.daily_wage}</Typography>
             <Field type="date" label="Work date" value={workDate} onChange={setWorkDate} />
-            {workspace.enrollments?.filter((item) => String(item.location_id) === String(selectedSpd.location_id)).map((item) => (
+            {!workspace.participants?.length && <Typography color="textSecondary">
+              This subproject has no approved participants yet.
+            </Typography>}
+            {workspace.participants?.map((item) => (
               <Field select key={item.id} label={item.code} value={entries[item.id] || ''}
                 disabled={!permissions.capture || !['DRAFT', 'RETURNED'].includes(workspace.muster.status)}
                 onChange={(value) => setEntries({ ...entries, [item.id]: value })}>
@@ -272,6 +242,8 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
               })}>Save attendance</Button>
               <Button disabled={busy} onClick={() => act('submit_muster', { id: musterId })}>Submit attendance to PAA</Button>
             </>}
+            {['PAA_REVIEW', 'TMU_REVIEW'].includes(workspace.muster.status) && (permissions.paa || permissions.tmu)
+              && <Field label="Review comment (required to return)" value={comment} onChange={setComment} />}
             {decisions(workspace.muster, 'muster')}
             {workspace.muster.status === 'APPROVED' && permissions.payroll && !workspace.muster.payroll_id && <>
               {[['payment_plan_id', 'Payment plan', workspace.payment_plans],

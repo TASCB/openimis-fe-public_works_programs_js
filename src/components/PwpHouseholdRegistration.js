@@ -30,11 +30,9 @@ const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) {
 const MAX_BATCH = 500;
 const PAGE_SIZES = [10, 25, 50, 100];
 
-/** The backend refuses with a Python list as the message: ['Household X must ...']. */
-export function pwpMessage(message) {
-  const match = /^\[\s*(['"])([\s\S]*)\1\s*\]$/.exec(String(message || '').trim());
-  return match ? match[2].replace(/\\(['"])/g, '$1') : message;
-}
+import { pwpMessage } from './pwpUi';
+
+export { pwpMessage };
 
 /** The registry writes roles as HEAD or DAUGHTER IN LAW; show "Head", "Daughter in law". */
 export function roleLabel(role) {
