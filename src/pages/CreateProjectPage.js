@@ -2,44 +2,127 @@ import React, { useState } from 'react';
 import { injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import {
-  Button, Grid, Paper, Typography,
+  Checkbox, FormControlLabel, Grid, Typography,
 } from '@material-ui/core';
 import { withTheme, withStyles } from '@material-ui/core/styles';
-import ArrowForwardIcon from '@material-ui/icons/ArrowForward';
 import {
-  Helmet, formatMessage, useHistory, useModulesManager,
+  Form, Helmet, NumberInput, decodeId, PublishedComponent, TextInput, formatMessage, historyPush, useGraphqlMutation, useHistory,
+  useModulesManager,
 } from '@openimis/fe-core';
 import ProgrammePicker from '../pickers/ProgrammePicker';
+import ActivityTypePicker from '../pickers/ActivityTypePicker';
 import PrerequisiteNotice from '../components/PrerequisiteNotice';
+import usePwpRequest from '../hooks/usePwpRequest';
 import {
   MODULE_NAME,
   RIGHT_ACTIVITY_TYPE_CREATE,
   RIGHT_BENEFIT_PLAN_UPDATE,
   RIGHT_PROJECT_CREATE,
   ROUTE_REF_ACTIVITY_TYPES,
+  ROUTE_REF_PROJECTS,
 } from '../constants';
 
 const styles = (theme) => ({
   page: theme.page,
-  paper: theme.paper.paper,
-  title: theme.paper.title,
   item: theme.paper.item,
 });
 
-// Projects belong to a programme, so ask for it first, then hand over to social_protection's project form
-// (the same page its programme "Create Project" button opens).
+const CREATE = `mutation CreateProject($input: CreateProjectMutationInput!) {
+  createProject(input: $input) { clientMutationId internalId }
+}`;
+const FIND = `query CreatedProject($plan: ID, $name: String) {
+  project(benefitPlan_Id: $plan, name_Iexact: $name, isDeleted: false, first: 1) { edges { node { id } } }
+}`;
+
+const isComplete = (project) => !!(project.programme && project.name?.trim() && project.activity && project.location?.uuid
+  && project.targetBeneficiaries > 0 && project.workingDays > 0);
+
+/** Every project field on one form: the programme it belongs to and the project itself. */
+const ProjectFormPanel = withStyles(styles)(({
+  intl, classes, edited, onEditedChanged, error,
+}) => {
+  const project = edited || {};
+  const set = (field, value) => onEditedChanged({ ...project, [field]: value });
+  const label = (key) => formatMessage(intl, MODULE_NAME, key);
+  return (
+    <Grid container className={classes.item}>
+      <Grid item xs={4} className={classes.item}>
+        <ProgrammePicker required value={project.programme} onChange={(value) => set('programme', value)} />
+      </Grid>
+      <Grid item xs={4} className={classes.item}>
+        <TextInput module={MODULE_NAME} label="createProject.name" required value={project.name ?? ''}
+          onChange={(value) => set('name', value)} />
+      </Grid>
+      <Grid item xs={4} className={classes.item}>
+        <ActivityTypePicker required value={project.activity} onChange={(value) => set('activity', value)} />
+      </Grid>
+      <Grid item xs={4} className={classes.item}>
+        <PublishedComponent pubRef="location.LocationCascader" module={MODULE_NAME} label="Location"
+          required withNull={false} value={project.location} onChange={(value) => set('location', value)} />
+      </Grid>
+      <Grid item xs={4} className={classes.item}>
+        <NumberInput module={MODULE_NAME} label="createProject.targetBeneficiaries" required min={1}
+          value={project.targetBeneficiaries} onChange={(value) => set('targetBeneficiaries', value)} />
+      </Grid>
+      <Grid item xs={4} className={classes.item}>
+        <NumberInput module={MODULE_NAME} label="createProject.workingDays" required min={1}
+          value={project.workingDays} onChange={(value) => set('workingDays', value)} />
+      </Grid>
+      <Grid item xs={4} className={classes.item}>
+        <FormControlLabel label={label('createProject.allowsMultipleEnrollments')} control={(
+          <Checkbox color="primary" checked={!!project.allowsMultipleEnrollments}
+            onChange={(event) => set('allowsMultipleEnrollments', event.target.checked)} />
+        )} />
+      </Grid>
+      <Grid item xs={8} className={classes.item}>
+        <Typography variant="body2" color="textSecondary">{label('createProject.hint')}</Typography>
+      </Grid>
+      {error && <Grid item xs={12} className={classes.item}>
+        <Typography role="alert" color="error">{error}</Typography>
+      </Grid>}
+    </Grid>
+  );
+});
+
 function CreateProjectPage({ intl, classes, rights }) {
   const history = useHistory();
   const modulesManager = useModulesManager();
-  const [programme, setProgramme] = useState(null);
-
-  const openProjectForm = () => history.push({
-    pathname: `/${modulesManager.getRef('socialProtection.route.benefitPlan')}/${programme.id}`
-      + `/${modulesManager.getRef('socialProtection.route.project')}`,
-    state: { benefitPlanName: programme.name },
-  });
+  const request = usePwpRequest('PWP_CREATE_PROJECT');
+  const [project, setProject] = useState({ allowsMultipleEnrollments: false });
+  const [error, setError] = useState('');
+  const [update, setUpdate] = useState(0);
+  const { mutate } = useGraphqlMutation(CREATE, { wait: true });
 
   if (!rights.includes(RIGHT_PROJECT_CREATE) || !rights.includes(RIGHT_BENEFIT_PLAN_UPDATE)) return null;
+
+  const save = async () => {
+    setError('');
+    try {
+      await mutate({
+        benefitPlanId: project.programme.id,
+        name: project.name.trim(),
+        activityId: project.activity.id,
+        locationId: project.location.uuid,
+        targetBeneficiaries: Number(project.targetBeneficiaries),
+        workingDays: Number(project.workingDays),
+        allowsMultipleEnrollments: !!project.allowsMultipleEnrollments,
+        status: 'PREPARATION',
+        clientMutationLabel: `Create project ${project.name.trim()}`,
+      });
+      // open the new project on social_protection's Project page
+      const found = await request(FIND, { plan: project.programme.id, name: project.name.trim() });
+      const id = found?.project?.edges?.[0]?.node?.id;
+      if (id) {
+        history.push(`/${modulesManager.getRef('socialProtection.route.benefitPlan')}/${project.programme.id}`
+          + `/${modulesManager.getRef('socialProtection.route.project')}/${decodeId(id)}`);
+      } else {
+        historyPush(modulesManager, history, ROUTE_REF_PROJECTS);
+      }
+    } catch (failure) {
+      setError(failure?.message || formatMessage(intl, MODULE_NAME, 'createProject.failed'));
+      setUpdate((value) => value + 1);
+    }
+  };
 
   return (
     <div className={classes.page}>
@@ -53,32 +136,21 @@ function CreateProjectPage({ intl, classes, rights }) {
         actionRef={ROUTE_REF_ACTIVITY_TYPES}
         canAct={rights.includes(RIGHT_ACTIVITY_TYPE_CREATE)}
       />
-      <Paper className={classes.paper}>
-        <Grid container className={classes.title}>
-          <Typography variant="h6">{formatMessage(intl, MODULE_NAME, 'createProject.title')}</Typography>
-        </Grid>
-        <Grid container alignItems="flex-end" className={classes.item}>
-          <Grid item xs={6} className={classes.item}>
-            <ProgrammePicker required value={programme} onChange={setProgramme} />
-          </Grid>
-          <Grid item xs={6} className={classes.item}>
-            <Button
-              variant="contained"
-              color="primary"
-              endIcon={<ArrowForwardIcon />}
-              disabled={!programme}
-              onClick={openProjectForm}
-            >
-              {formatMessage(intl, MODULE_NAME, 'createProject.continue')}
-            </Button>
-          </Grid>
-          <Grid item xs={12} className={classes.item}>
-            <Typography variant="body2" color="textSecondary">
-              {formatMessage(intl, MODULE_NAME, 'createProject.hint')}
-            </Typography>
-          </Grid>
-        </Grid>
-      </Paper>
+      <Form
+        module={MODULE_NAME}
+        title="createProject.title"
+        edited={project}
+        onEditedChanged={setProject}
+        back={() => historyPush(modulesManager, history, ROUTE_REF_PROJECTS)}
+        save={save}
+        canSave={() => isComplete(project)}
+        openDirty
+        update={update}
+        HeadPanel={ProjectFormPanel}
+        error={error}
+        intl={intl}
+        saveTooltip={formatMessage(intl, MODULE_NAME, 'createProject.saveTooltip')}
+      />
     </div>
   );
 }

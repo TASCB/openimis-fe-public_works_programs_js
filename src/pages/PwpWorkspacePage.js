@@ -168,7 +168,7 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
           </Field></Grid>
           <Grid item xs={12}><Field select label="Eligible PAAs / districts" value={programme.registration_district_ids || []}
             SelectProps={{ multiple: true }} disabled={!registrationDistricts.length}
-            helperText={isDraft ? "Select eligible districts when the programme location is a region." : "Leave empty to use the full programme location."}
+            helperText={`${isDraft ? "Select eligible districts when the programme location is a region." : "Leave empty to use the full programme location."} These locations are submitted for review and take effect once another user approves them under Programme locations.`}
             onChange={(value) => setProgramme({ ...programme, registration_district_ids: value })}>
             {registrationDistricts.map((district) => <MenuItem key={district.id} value={district.id}>{district.label}</MenuItem>)}
           </Field></Grid>
@@ -186,10 +186,11 @@ export default function PwpWorkspacePage({ benefitPlanId } = {}) {
           {editingCriteria && <Button disabled={busy} onClick={() => setShowProgramme(false)}>Cancel</Button>}</Grid>
         </Grid>}
         {selectedProgramme?.is_active && <>
-          <Typography>Households must score above {selectedProgramme.pmt_cutoff} and have at least one member aged 18–65.</Typography>
-          {!!workspace.registration_districts?.length && <Typography>
-            Eligible PAAs / districts: {workspace.registration_districts.map((district) => district.name).join(', ')}
-          </Typography>}
+          <Typography>Households must score above {selectedProgramme.pmt_cutoff == null ? 'their own PMT cut-off' : Number(selectedProgramme.pmt_cutoff)} and have at least one member aged 18–65 without a recorded disability.</Typography>
+          <Typography>
+            Approved programme locations: {(workspace.registration_area?.approved || []).map((location) => location.label).join('; ')
+              || 'none yet (set them under Public Works → Programme locations)'}
+          </Typography>
           {!benefitPlanId && <>
           <Typography>Daily wage: {workspace.wage_settings?.daily_wage ?? 'Not configured'}. Working days/month: {workspace.working_day_settings?.maximum_monthly_days ?? 'Not configured'}.</Typography>
           <Typography color="textSecondary">These rates and limits apply to all subprojects in this programme.</Typography>

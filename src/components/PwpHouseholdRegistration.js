@@ -2,19 +2,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText,
-  DialogTitle, FormControl, Grid, InputLabel, ListItemText, MenuItem, Paper, Select, Tab, Table,
-  TableBody, TableCell, TableHead, TablePagination, TableRow, Tabs, TextField, Typography,
+  DialogTitle, Grid, Paper, Tab, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, Tabs, TextField,
+  Typography,
 } from '@material-ui/core';
 
 /*
- * Household registration for a PWP programme: households from the registry that meet the programme's
- * criteria (chosen PAAs, PMT score above the cut-off, a member aged 18-65 without a recorded disability),
- * shown with their members; tick rows (or a whole page) and register them in one go.
+ * Household registration for a PWP programme: households from the registry that meet the programme's criteria
+ * (in the facilitator's assigned location, within the programme's approved locations; PMT score above the
+ * cut-off; a member aged 18-65 without a recorded disability), shown with their members; tick rows (or a whole
+ * page) and register them in one go.
  */
 
-const PROGRAMME = `query PwpProgramme($id: UUID!) { pwpProgramme(programmeId: $id) }`;
-const CANDIDATES = `query PwpRegistrationCandidates($id: UUID!, $paaIds: [Int], $search: String, $first: Int, $offset: Int) {
-  pwpRegistrationCandidates(programmeId: $id, paaIds: $paaIds, search: $search, first: $first, offset: $offset)
+export const PROGRAMME = `query PwpProgramme($id: UUID!) { pwpProgramme(programmeId: $id) }`;
+const CANDIDATES = `query PwpRegistrationCandidates($id: UUID!, $search: String, $first: Int, $offset: Int) {
+  pwpRegistrationCandidates(programmeId: $id, search: $search, first: $first, offset: $offset)
+}`;
+const PLAN_CANDIDATES = `query PwpPlanCandidates($plan: UUID!, $search: String, $first: Int, $offset: Int) {
+  pwpPlanCandidates(benefitPlanId: $plan, search: $search, first: $first, offset: $offset)
 }`;
 const REGISTERED = `query PwpRegisteredHouseholds($id: UUID!, $search: String, $first: Int, $offset: Int) {
   pwpRegisteredHouseholds(programmeId: $id, search: $search, first: $first, offset: $offset)
@@ -71,8 +75,38 @@ function HouseholdCells({ household }) {
       <Typography variant="caption" color="textSecondary">{[ward, district].filter(Boolean).join(', ')}</Typography>
     </TableCell>
     <TableCell><Members members={household.members} /></TableCell>
-    <TableCell>{Number.isFinite(score) ? score.toLocaleString(undefined, { maximumFractionDigits: 3 }) : household.pmt_score}</TableCell>
+    <TableCell>
+      {Number.isFinite(score) ? score.toLocaleString(undefined, { maximumFractionDigits: 3 }) : household.pmt_score}
+      {household.cutoff && <Typography variant="caption" color="textSecondary" display="block">
+        cut-off {Number(household.cutoff)}
+      </Typography>}
+    </TableCell>
   </>;
+}
+
+const labels = (locations) => (locations || []).map((location) => location.label).join('; ');
+
+/**
+ * Where the signed-in facilitator registers: their assigned location (read-only, from their account) and where it
+ * overlaps with the programme's approved locations; or why they cannot register.
+ */
+export function RegistrationArea({ area }) {
+  if (!area) return null;
+  return <Paper variant="outlined" style={{ padding: '10px 16px', marginBottom: 16 }}>
+    <Grid container spacing={2}>
+      <Grid item xs={12} md={6}>
+        <Typography variant="caption" color="textSecondary" display="block">Your location</Typography>
+        <Typography variant="body2" style={{ fontWeight: 600 }} data-testid="pwp-assigned-location">
+          {area.assigned == null ? 'All locations (administrator)' : labels(area.assigned) || 'None assigned'}
+        </Typography>
+      </Grid>
+      {!area.reason && <Grid item xs={12} md={6}>
+        <Typography variant="caption" color="textSecondary" display="block">Registering households in</Typography>
+        <Typography variant="body2">{labels(area.overlap)}</Typography>
+      </Grid>}
+    </Grid>
+    {area.reason && <Typography role="alert" color="error" variant="body2" style={{ marginTop: 8 }}>{area.message}</Typography>}
+  </Paper>;
 }
 
 /** Runs a query when its inputs change, ignoring answers that arrive after newer ones. */
@@ -105,8 +139,11 @@ function useDebounced(value, delay = 400) {
   return debounced;
 }
 
-function RegisterList({ request, programme, canRegister, onRegistered }) {
-  const [paaIds, setPaaIds] = useState([]);
+/**
+ * Eligible households with members, filters and bulk registration. With `benefitPlanId` it registers straight into
+ * that household benefit plan (its PWP programme is set up on first use); otherwise into `programme`.
+ */
+export function RegisterList({ request, programme, canRegister, onRegistered, benefitPlanId, area }) {
   const [searchText, setSearchText] = useState('');
   const search = useDebounced(searchText.trim());
   const [page, setPage] = useState(0);
@@ -119,12 +156,14 @@ function RegisterList({ request, programme, canRegister, onRegistered }) {
   const [refresh, setRefresh] = useState(0);
 
   // new filters start a new selection, so nobody registers ticks they can no longer see
-  useEffect(() => { setPage(0); setSelected(new Set()); }, [JSON.stringify(paaIds), search]);
+  useEffect(() => { setPage(0); setSelected(new Set()); }, [search]);
 
-  const list = usePaged(request, CANDIDATES, {
-    id: programme.id, paaIds: paaIds.length ? paaIds : null, search: search || null,
-    first: pageSize, offset: page * pageSize,
-  }, true, refresh);
+  const filters = { search: search || null, first: pageSize, offset: page * pageSize };
+  // the facilitator's own area is loaded straight away; with no area there is nothing to list
+  const blocked = !area || !!area.reason;
+  const fetched = usePaged(request, benefitPlanId ? PLAN_CANDIDATES : CANDIDATES,
+    benefitPlanId ? { plan: benefitPlanId, ...filters } : { id: programme.id, ...filters }, !blocked, refresh);
+  const list = blocked ? { loading: false, error: '', total: 0, rows: [] } : fetched;
 
   const selectable = list.rows.filter((row) => !row.blocked).map((row) => row.id);
   const tickedOnPage = selectable.filter((id) => selected.has(id)).length;
@@ -135,15 +174,16 @@ function RegisterList({ request, programme, canRegister, onRegistered }) {
     ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
     setSelected(next);
   };
-  const paas = programme.paas || [];
-  const paaName = (id) => paas.find((paa) => paa.id === id)?.name || id;
 
   const register = async () => {
     setConfirming(false); setSaving(true); setError(''); setNotice('');
     try {
-      const data = await request(EXECUTE, {
-        action: 'register_households', data: { programme_id: programme.id, household_ids: [...selected] },
-      });
+      const data = await request(EXECUTE, benefitPlanId
+        ? {
+          action: 'register_plan_households',
+          data: { benefit_plan_id: benefitPlanId, household_ids: [...selected] },
+        }
+        : { action: 'register_households', data: { programme_id: programme.id, household_ids: [...selected] } });
       const registered = data?.executePwp?.result?.registered ?? selected.size;
       setNotice(`${registered} household${registered === 1 ? ' was' : 's were'} registered in ${programme.name}.`);
       setSelected(new Set());
@@ -156,26 +196,11 @@ function RegisterList({ request, programme, canRegister, onRegistered }) {
     }
   };
 
+  if (blocked) return <RegistrationArea area={area} />;
   return <>
-    <Grid container spacing={2} alignItems="flex-end">
-      <Grid item xs={12} md={5}>
-        <TextField fullWidth label="Search household code or member name" value={searchText}
-          onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />
-      </Grid>
-      <Grid item xs={12} md={5}>
-        <FormControl fullWidth>
-          <InputLabel shrink id="pwp-paa-filter">PAAs</InputLabel>
-          <Select labelId="pwp-paa-filter" multiple displayEmpty value={paaIds}
-            onChange={(event) => setPaaIds(event.target.value)}
-            renderValue={(value) => (value.length && value.length < paas.length ? value.map(paaName).join(', ') : 'All PAAs')}>
-            {paas.map((paa) => <MenuItem key={paa.id} value={paa.id}>
-              <Checkbox size="small" checked={paaIds.includes(paa.id)} color="primary" />
-              <ListItemText primary={paa.name} />
-            </MenuItem>)}
-          </Select>
-        </FormControl>
-      </Grid>
-    </Grid>
+    <RegistrationArea area={area} />
+    {!benefitPlanId && <TextField label="Search household code or member name" value={searchText} style={{ minWidth: 360 }}
+      onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />}
 
     <Paper variant="outlined" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
       gap: 12, padding: '8px 16px', margin: '16px 0', background: 'rgba(0,0,0,0.02)' }}>
@@ -213,8 +238,8 @@ function RegisterList({ request, programme, canRegister, onRegistered }) {
           {list.loading && !list.rows.length && <TableRow><TableCell colSpan={6} align="center"><CircularProgress size={24} /></TableCell></TableRow>}
           {!list.loading && !list.rows.length && <TableRow><TableCell colSpan={6} align="center">
             <Typography color="textSecondary">
-              {search || paaIds.length ? 'No household matches these filters.'
-                : 'No household in the registry meets the criteria, or all of them are registered.'}
+              {search ? 'No household matches this search.'
+                : 'No household in your area meets the criteria, or all of them are registered.'}
             </Typography>
           </TableCell></TableRow>}
           {list.rows.map((household) => (
@@ -312,11 +337,11 @@ export default function PwpHouseholdRegistration({ request, programmeId, onRegis
   if (!programme) return <CircularProgress size={24} />;
   const canRegister = !!programme.permissions?.capture;
   const current = canRegister ? tab : 'registered';
-  const paas = (programme.paas || []).map((paa) => paa.name).join(', ') || programme.location;
   return <>
     <Typography variant="h6">Household registration</Typography>
     <Typography variant="body2" color="textSecondary" gutterBottom>
-      Households listed for registration are in the chosen PAAs ({paas}), have a PMT score above {Number(programme.pmt_cutoff)},
+      Households listed for registration are in your assigned location, within the programme's approved locations,
+      have a PMT score above {programme.pmt_cutoff == null ? 'their own PMT cut-off' : Number(programme.pmt_cutoff)},
       and have at least one member aged 18–65 without a recorded disability.
     </Typography>
     <Tabs value={current} onChange={(_, next) => setTab(next)} indicatorColor="primary" textColor="primary"
@@ -325,7 +350,8 @@ export default function PwpHouseholdRegistration({ request, programmeId, onRegis
       <Tab value="registered" label={`Registered (${(programme.registered || 0).toLocaleString()})`} />
     </Tabs>
     {current === 'register'
-      && <RegisterList request={request} programme={programme} canRegister={canRegister} onRegistered={registered} />}
+      && <RegisterList request={request} programme={programme} canRegister={canRegister} onRegistered={registered}
+        area={programme.registration_area} />}
     {current === 'registered'
       && <RegisteredList request={request} programme={programme} refreshKey={refresh} />}
   </>;

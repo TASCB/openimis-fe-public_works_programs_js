@@ -34,6 +34,8 @@ export const ROUTE_PROJECT_ACTIVITIES = 'publicWorksPrograms/activities';
 export const ROUTE_REF_PROJECT_ACTIVITIES = 'publicWorksPrograms.route.projectActivities';
 export const ROUTE_PROJECT_ACTIVITY = 'publicWorksPrograms/activities/activity';
 export const ROUTE_REF_PROJECT_ACTIVITY = 'publicWorksPrograms.route.projectActivity';
+export const ROUTE_PROGRAMME_LOCATIONS = 'publicWorksPrograms/programmeLocations';
+export const ROUTE_REF_PROGRAMME_LOCATIONS = 'publicWorksPrograms.route.programmeLocations';
 export const ROUTE_ACTIVITY_TYPES = 'publicWorksPrograms/activityTypes';
 export const ROUTE_REF_ACTIVITY_TYPES = 'publicWorksPrograms.route.activityTypes';
 
@@ -58,3 +60,8 @@ export const DEFAULT_DEBOUNCE_TIME = 500;
 export const DEFAULT_PAGE_SIZE = 10;
 export const ROWS_PER_PAGE_OPTIONS = [10, 20, 50, 100];
 export const EMPTY_STRING = '';
+export const RIGHT_PWP_CAPTURE = 215006;
+// programme operating locations, maker-checker
+export const RIGHT_PWP_LOCATION_SUBMIT = 215007;
+export const RIGHT_PWP_LOCATION_APPROVE = 215008;
+export const RIGHT_BENEFIT_PLAN_SEARCH = 160001;

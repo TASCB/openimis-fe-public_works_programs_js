@@ -4,7 +4,7 @@
 import React from 'react';
 import flatten from 'flat';
 import {
-  AddBox, Assignment, Build, Category, EventNote, PlaylistAdd,
+  Assignment, Build, Category, EventNote, Room,
 } from '@material-ui/icons';
 import { FormattedMessage } from '@openimis/fe-core';
 import messages_en from './translations/en.json';
@@ -13,6 +13,7 @@ import PublicWorksMainMenu from './menu/PublicWorksMainMenu';
 import ProjectsPage from './pages/ProjectsPage';
 import PwpWorkspacePage from './pages/PwpWorkspacePage';
 import PwpSettingsPage from './pages/PwpSettingsPage';
+import ProgrammeLocationsPage from './pages/ProgrammeLocationsPage';
 import CreateProjectPage from './pages/CreateProjectPage';
 import WorkAttendancesPage from './pages/WorkAttendancesPage';
 import WorkAttendancePage from './pages/WorkAttendancePage';
@@ -32,6 +33,8 @@ import {
   ProjectWorkAttendanceTabPanel,
 } from './components/ProjectWorkAttendanceTab';
 import { BenefitPlanRegistrationTabLabel, BenefitPlanRegistrationTabPanel } from './components/BenefitPlanRegistrationTab';
+import BenefitPlanRegisterHouseholds from './components/BenefitPlanRegisterHouseholds';
+import { BenefitPlanLocationsTabLabel, BenefitPlanLocationsTabPanel } from './components/BenefitPlanLocationsTab';
 import ProgrammePicker from './pickers/ProgrammePicker';
 import ProjectPicker from './pickers/ProjectPicker';
 import ProjectWorkerPicker from './pickers/ProjectWorkerPicker';
@@ -46,18 +49,20 @@ import {
   RIGHT_ACTIVITY_TYPE_DELETE,
   RIGHT_ACTIVITY_TYPE_SEARCH,
   RIGHT_ACTIVITY_TYPE_UPDATE,
-  RIGHT_BENEFIT_PLAN_UPDATE,
+  RIGHT_BENEFIT_PLAN_SEARCH,
   RIGHT_PROJECT_ACTIVITY_SEARCH,
+  RIGHT_PWP_LOCATION_APPROVE,
+  RIGHT_PWP_LOCATION_SUBMIT,
   RIGHT_PWP_SETTINGS_MANAGE,
-  RIGHT_PROJECT_CREATE,
   RIGHT_PROJECT_SEARCH,
-  RIGHT_WORK_ATTENDANCE_CREATE,
   RIGHT_WORK_ATTENDANCE_SEARCH,
   ROUTE_ACTIVITY_TYPES,
   ROUTE_CREATE_PROJECT,
   ROUTE_PROJECT_ACTIVITIES,
   ROUTE_PROJECT_ACTIVITY,
+  ROUTE_PROGRAMME_LOCATIONS,
   ROUTE_REF_ACTIVITY_TYPES,
+  ROUTE_REF_PROGRAMME_LOCATIONS,
   ROUTE_REF_PROJECT_ACTIVITIES,
   ROUTE_REF_PROJECT_ACTIVITY,
   ROUTE_PROJECTS,
@@ -76,6 +81,8 @@ const DEFAULT_CONFIG = {
   'core.Router': [
     { path: 'publicWorksPrograms/workspace', component: PwpWorkspacePage },
     { path: 'publicWorksPrograms/settings', component: PwpSettingsPage },
+    { path: ROUTE_PROGRAMME_LOCATIONS, component: ProgrammeLocationsPage },
+    { path: `${ROUTE_PROGRAMME_LOCATIONS}/:benefit_plan_uuid`, component: ProgrammeLocationsPage },
     { path: ROUTE_PROJECTS, component: ProjectsPage },
     { path: ROUTE_CREATE_PROJECT, component: CreateProjectPage },
     { path: ROUTE_WORK_ATTENDANCES, component: WorkAttendancesPage },
@@ -86,6 +93,7 @@ const DEFAULT_CONFIG = {
   ],
   refs: [
     { key: ROUTE_REF_PROJECTS, ref: ROUTE_PROJECTS },
+    { key: ROUTE_REF_PROGRAMME_LOCATIONS, ref: ROUTE_PROGRAMME_LOCATIONS },
     { key: ROUTE_REF_CREATE_PROJECT, ref: ROUTE_CREATE_PROJECT },
     { key: ROUTE_REF_WORK_ATTENDANCES, ref: ROUTE_WORK_ATTENDANCES },
     { key: ROUTE_REF_WORK_ATTENDANCE, ref: ROUTE_WORK_ATTENDANCE },
@@ -103,6 +111,22 @@ const DEFAULT_CONFIG = {
   ],
   // Items of the top-level "Public Works" menu (PublicWorksMainMenu)
   [PUBLIC_WORKS_MAIN_MENU_CONTRIBUTION_KEY]: [
+    {
+      // social_protection's programme (benefit plan) list, under the id its own menu item has, so a fe-core
+      // `menus` configuration that lists `socialProtection.benefitPlans` here shows it
+      text: 'Programs',
+      icon: <Assignment />,
+      route: '/benefitPlans',
+      filter: (rights) => rights.includes(RIGHT_BENEFIT_PLAN_SEARCH),
+      id: 'socialProtection.benefitPlans',
+    },
+    {
+      text: 'Programme locations',
+      icon: <Room />,
+      route: `/${ROUTE_PROGRAMME_LOCATIONS}`,
+      filter: (rights) => [RIGHT_PWP_LOCATION_SUBMIT, RIGHT_PWP_LOCATION_APPROVE].some((right) => rights.includes(right)),
+      id: 'publicWorksPrograms.programmeLocations',
+    },
     {
       text: 'Wage & working-day settings',
       icon: <Build />,
@@ -123,14 +147,6 @@ const DEFAULT_CONFIG = {
       route: `/${ROUTE_PROJECTS}`,
       filter: (rights) => rights.includes(RIGHT_PROJECT_SEARCH),
       id: 'publicWorksPrograms.projects',
-    },
-    {
-      text: <FormattedMessage module={MODULE_NAME} id="menu.createProject" />,
-      icon: <AddBox />,
-      route: `/${ROUTE_CREATE_PROJECT}`,
-      // the project form lives on social_protection's programme pages, which need benefit plan update
-      filter: (rights) => rights.includes(RIGHT_PROJECT_CREATE) && rights.includes(RIGHT_BENEFIT_PLAN_UPDATE),
-      id: 'publicWorksPrograms.createProject',
     },
     {
       text: <FormattedMessage module={MODULE_NAME} id="menu.projectActivities" />,
@@ -155,16 +171,11 @@ const DEFAULT_CONFIG = {
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
       id: 'publicWorksPrograms.workAttendances',
     },
-    {
-      text: <FormattedMessage module={MODULE_NAME} id="menu.recordAttendance" />,
-      icon: <PlaylistAdd />,
-      route: `/${ROUTE_WORK_ATTENDANCE}`,
-      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_CREATE),
-      id: 'publicWorksPrograms.recordAttendance',
-    },
   ],
-  'benefitPlan.TabPanel.label': [BenefitPlanRegistrationTabLabel],
-  'benefitPlan.TabPanel.panel': [BenefitPlanRegistrationTabPanel],
+  'benefitPlan.TabPanel.label': [BenefitPlanRegistrationTabLabel, BenefitPlanLocationsTabLabel],
+  'benefitPlan.TabPanel.panel': [BenefitPlanRegistrationTabPanel, BenefitPlanLocationsTabPanel],
+  // a button on the toolbar of a benefit plan's Beneficiaries tab
+  'deduplication.deduplicationFieldSelectionDialog': [BenefitPlanRegisterHouseholds],
   [PROJECT_TABS_LABEL_CONTRIBUTION_KEY]: [ProjectActivitiesTabLabel, ProjectWorkAttendanceTabLabel],
   [PROJECT_TABS_PANEL_CONTRIBUTION_KEY]: [ProjectActivitiesTabPanel, ProjectWorkAttendanceTabPanel],
 };
