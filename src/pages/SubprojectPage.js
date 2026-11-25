@@ -1,7 +1,7 @@
 /* eslint-disable camelcase */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Button, CircularProgress, Grid, Paper, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField,
+  Button, CircularProgress, Grid, MenuItem, Paper, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField,
   Typography,
 } from '@material-ui/core';
 import { Delete, Edit } from '@material-ui/icons';
@@ -120,9 +120,18 @@ function MusterRolls({ request, spd, onChanged, openMuster }) {
       Muster rolls can be created once the participant list is approved.
     </Typography>}
     {canCreate && <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-      <TextField type="month" variant="outlined" margin="dense" label="Attendance month" value={period}
-        InputLabelProps={{ shrink: true }} inputProps={{ min: spd.start_date.slice(0, 7), max: spd.end_date.slice(0, 7) }}
-        onChange={(event) => { setPeriod(event.target.value); setWorkingDays(''); }} />
+      {spd.has_programme_months
+        ? <TextField select variant="outlined" margin="dense" label="Programme month" value={period} style={{ minWidth: 240 }}
+          InputLabelProps={{ shrink: true }} disabled={!spd.programme_months.length}
+          helperText={spd.programme_months.length ? ' ' : 'No active programme month falls within this subproject.'}
+          onChange={(event) => { setPeriod(event.target.value); setWorkingDays(''); }}>
+          {spd.programme_months.map((month) => <MenuItem key={month.id} value={month.period}>
+            Month {month.number} · {formatMonth(Number(month.period.slice(0, 4)), Number(month.period.slice(5, 7)))}
+          </MenuItem>)}
+        </TextField>
+        : <TextField type="month" variant="outlined" margin="dense" label="Attendance month" value={period}
+          InputLabelProps={{ shrink: true }} inputProps={{ min: spd.start_date.slice(0, 7), max: spd.end_date.slice(0, 7) }}
+          onChange={(event) => { setPeriod(event.target.value); setWorkingDays(''); }} />}
       <TextField type="number" variant="outlined" margin="dense" label="Working days" value={workingDays}
         style={{ width: 160 }} InputLabelProps={{ shrink: true }} disabled={!period}
         placeholder={allowed ? String(allowed) : ''} inputProps={{ min: 1, max: allowed || 31 }}
@@ -142,7 +151,7 @@ function MusterRolls({ request, spd, onChanged, openMuster }) {
       </TableRow></TableHead>
       <TableBody>
         {spd.muster_rolls.map((roll) => <TableRow key={roll.id} hover>
-          <TableCell>{formatMonth(roll.year, roll.month)}</TableCell>
+          <TableCell>{roll.programme_month ? `Month ${roll.programme_month} · ` : ''}{formatMonth(roll.year, roll.month)}</TableCell>
           <TableCell><StatusChip status={roll.status} /></TableCell>
           <TableCell align="right">{roll.days_completed} of {roll.maximum_days}</TableCell>
           <TableCell align="right">{roll.present.toLocaleString()}</TableCell>

@@ -146,7 +146,12 @@ export default function MusterRollsPage() {
               {muster.programme.code} · {muster.spd.place.slice(0, 2).join(', ')}
             </Typography>
           </>,
-          (muster) => formatMonth(muster.year, muster.month),
+          (muster) => <>
+            {formatMonth(muster.year, muster.month)}
+            {muster.programme_month && <Typography variant="caption" color="textSecondary" display="block">
+              Month {muster.programme_month}
+            </Typography>}
+          </>,
           status,
           (muster) => <div style={{ minWidth: 120 }}>
             <Typography variant="body2">{muster.days_completed} of {muster.maximum_days}</Typography>

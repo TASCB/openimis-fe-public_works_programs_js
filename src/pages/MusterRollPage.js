@@ -331,7 +331,7 @@ export default function MusterRollPage({ match }) {
     {error && <Section title="Muster roll" back={back}><Typography role="alert" color="error">{error}</Typography></Section>}
     {!error && !muster && <CircularProgress size={24} style={{ margin: 24 }} />}
     {muster && <>
-      <Section title={`Muster roll · ${formatMonth(muster.year, muster.month)}`}
+      <Section title={`Muster roll · ${muster.programme_month ? `Month ${muster.programme_month} · ` : ''}${formatMonth(muster.year, muster.month)}`}
         subtitle={`${muster.spd.name} · ${muster.spd.programme.code} · ${muster.spd.place.slice(0, 2).join(', ')}`} back={back}>
         <Grid container spacing={2}>
           <Fact label="Status" md={3}><StatusChip status={muster.status} /></Fact>

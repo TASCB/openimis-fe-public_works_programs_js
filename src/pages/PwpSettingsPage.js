@@ -2,14 +2,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Grid, Table,
-  TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Link, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@material-ui/core';
-import { Add, AccountBalance, Edit } from '@material-ui/icons';
+import {
+  Add, AccountBalance, Edit, Event,
+} from '@material-ui/icons';
 import { Alert } from '@material-ui/lab';
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  EmptyState, Notice, Section, SelectionBar, formatMoney, plural, pwpMessage, useSelection, useStyles,
+  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatMoney, formatMonth, plural, pwpMessage,
+  useSelection, useStyles,
 } from '../components/pwpUi';
 
 /*
@@ -25,8 +28,9 @@ const KINDS = {
   wage: {
     action: 'update_wage_settings',
     title: 'wage rate',
-    fields: [['daily_wage', 'Daily wage (TZS)', { min: 0.01, step: '0.01' }]],
-    empty: { daily_wage: '' },
+    fields: [['daily_wage', 'Daily wage (TZS)', { min: 0.01, step: '0.01' }],
+      ['effective_from', 'From the month of', {}, 'month']],
+    empty: { daily_wage: '', effective_from: new Date().toISOString().slice(0, 7) },
   },
   working_days: {
     action: 'update_working_day_settings',
@@ -50,7 +54,8 @@ function SettingDialog({
   useEffect(() => {
     if (!editing) return;
     const only = editing.programmes.length === 1 ? editing.programmes[0][editing.kind] : null;
-    setValues(only ? Object.fromEntries(kind.fields.map(([key]) => [key, String(Number(only[key]))])) : kind.empty);
+    setValues(only ? { ...kind.empty, ...Object.fromEntries(kind.fields.filter(([, , , type]) => type !== 'month')
+      .map(([key]) => [key, String(Number(only[key]))])) } : kind.empty);
     setError('');
   }, [editing, kind]);
   if (!editing) return null;
@@ -83,15 +88,16 @@ function SettingDialog({
     </DialogTitle>
     <DialogContent>
       <DialogContentText component="div">
-        New muster rolls of {single ? "this programme's" : "these programmes'"} subprojects take this value. Muster rolls
-        already created keep theirs.
+        {editing.kind === 'wage'
+          ? 'Muster rolls for this month and later take the new rate; earlier months keep theirs, and muster rolls already created keep the rate they took.'
+          : `New muster rolls of ${single ? "this programme's" : "these programmes'"} subprojects take this value. Muster rolls already created keep theirs.`}
         {!single && <Typography variant="body2" style={{ marginTop: 8 }}>
           {programmes.map((programme) => programme.code).join(', ')}
         </Typography>}
       </DialogContentText>
       <Grid container spacing={1}>
-        {kind.fields.map(([key, label, inputProps]) => <Grid item xs={12} md={kind.fields.length > 1 ? 6 : 12} key={key}>
-          <TextField fullWidth type="number" variant="outlined" margin="dense" label={label} value={values[key] ?? ''}
+        {kind.fields.map(([key, label, inputProps, type]) => <Grid item xs={12} md={kind.fields.length > 1 ? 6 : 12} key={key}>
+          <TextField fullWidth type={type || 'number'} variant="outlined" margin="dense" label={label} value={values[key] ?? ''}
             InputLabelProps={{ shrink: true }} inputProps={inputProps}
             onChange={(event) => setValues({ ...values, [key]: event.target.value })} />
         </Grid>)}
@@ -105,6 +111,125 @@ function SettingDialog({
         {busy ? 'Saving…' : single ? (adding ? 'Add' : 'Save') : `Set for ${plural(programmes.length, 'programme')}`}
       </Button>
     </DialogActions>
+  </Dialog>;
+}
+
+/** Every rate of a programme, newest first; a rate that has not started yet can be removed. */
+function RatesDialog({
+  request, programme, onClose, onChanged,
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!programme) return null;
+  const remove = async (rate) => {
+    setBusy(true); setError('');
+    try {
+      await request(EXECUTE, { action: 'delete_wage_rate', data: { id: rate.id } });
+      onChanged();
+    } catch (failure) { setError(pwpMessage(failure.message)); } finally { setBusy(false); }
+  };
+  return <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <DialogTitle>Wage rates: {programme.code} · {programme.name}</DialogTitle>
+    <DialogContent>
+      {!programme.wage_rates.length && <Typography color="textSecondary">
+        One rate so far: TZS {formatMoney(programme.wage?.daily_wage)} a day, for every month. Adding a rate from a month
+        keeps it for the months before.
+      </Typography>}
+      {!!programme.wage_rates.length && <Table size="small">
+        <TableHead><TableRow><TableCell>From</TableCell><TableCell align="right">Daily wage (TZS)</TableCell><TableCell /></TableRow></TableHead>
+        <TableBody>
+          {programme.wage_rates.map((rate) => <TableRow key={rate.id}>
+            <TableCell>{formatMonth(Number(rate.effective_from.slice(0, 4)), Number(rate.effective_from.slice(5, 7)))}</TableCell>
+            <TableCell align="right">{formatMoney(rate.daily_wage)}</TableCell>
+            <TableCell align="right">{rate.started ? <Typography variant="caption" color="textSecondary">In history</Typography>
+              : <Button size="small" disabled={busy} onClick={() => remove(rate)}>Remove</Button>}</TableCell>
+          </TableRow>)}
+        </TableBody>
+      </Table>}
+      {error && <Typography role="alert" color="error">{error}</Typography>}
+    </DialogContent>
+    <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+  </Dialog>;
+}
+
+/** Month 1, 2, 3... of a programme: add one, generate them from the programme's dates, deactivate or delete. */
+function MonthsDialog({
+  request, programme, onClose, onChanged,
+}) {
+  const months = programme?.months || [];
+  const next = months.reduce((most, month) => Math.max(most, month.number), 0) + 1;
+  const [adding, setAdding] = useState({ number: '', period: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { setAdding({ number: String(next), period: '' }); setError(''); }, [programme, next]);
+  if (!programme) return null;
+  const act = async (action, data) => {
+    setBusy(true); setError('');
+    try {
+      await request(EXECUTE, { action, data });
+      onChanged();
+    } catch (failure) { setError(pwpMessage(failure.message)); } finally { setBusy(false); }
+  };
+  const label = (period) => formatMonth(Number(period.slice(0, 4)), Number(period.slice(5, 7)));
+  return <Dialog open onClose={onClose} fullWidth maxWidth="md">
+    <DialogTitle>Programme months: {programme.code} · {programme.name}</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        Once a programme has months, its muster rolls are for one of its active months and show their number, such as
+        “Month 3 · March 2027”. A month with muster rolls can be deactivated but not deleted.
+      </DialogContentText>
+      {!months.length && <EmptyState icon={Event} title="No programme months yet"
+        action={<Button variant="contained" color="primary" disabled={busy}
+          onClick={() => act('generate_programme_months', { programme_id: programme.id })}>
+          Generate from the programme&apos;s dates
+        </Button>}>
+        Generate a month for each calendar month from {formatDate(programme.start_date)} to {formatDate(programme.end_date)},
+        or add them one by one below. Until then, muster rolls can be created for any month of a subproject&apos;s dates.
+      </EmptyState>}
+      {!!months.length && <Table size="small">
+        <TableHead><TableRow>
+          <TableCell>Month</TableCell><TableCell>Calendar month</TableCell><TableCell align="right">Muster rolls</TableCell>
+          <TableCell>Status</TableCell><TableCell />
+        </TableRow></TableHead>
+        <TableBody>
+          {months.map((month) => <TableRow key={month.id} style={{ opacity: month.is_active ? 1 : 0.6 }}>
+            <TableCell>Month {month.number}</TableCell>
+            <TableCell>{label(month.period)}</TableCell>
+            <TableCell align="right">{month.muster_rolls}</TableCell>
+            <TableCell><StatusChip status={month.is_active ? 'APPROVED' : 'DRAFT'} label={month.is_active ? 'Active' : 'Inactive'} /></TableCell>
+            <TableCell align="right">
+              <Button size="small" color="primary" disabled={busy} onClick={() => act('save_programme_month', {
+                programme_id: programme.id, id: month.id, number: month.number, period: month.period, is_active: !month.is_active,
+              })}>{month.is_active ? 'Deactivate' : 'Activate'}</Button>
+              {!month.muster_rolls && <Button size="small" disabled={busy}
+                onClick={() => act('delete_programme_month', { id: month.id })}>Delete</Button>}
+            </TableCell>
+          </TableRow>)}
+        </TableBody>
+      </Table>}
+      <Grid container spacing={1} alignItems="center" style={{ marginTop: 12 }}>
+        <Grid item xs={4} md={2}>
+          <TextField fullWidth type="number" variant="outlined" margin="dense" label="Month no." value={adding.number}
+            InputLabelProps={{ shrink: true }} inputProps={{ min: 1, max: 120 }}
+            onChange={(event) => setAdding({ ...adding, number: event.target.value })} />
+        </Grid>
+        <Grid item xs={8} md={4}>
+          <TextField fullWidth type="month" variant="outlined" margin="dense" label="Calendar month" value={adding.period}
+            InputLabelProps={{ shrink: true }} onChange={(event) => setAdding({ ...adding, period: event.target.value })} />
+        </Grid>
+        <Grid item>
+          <Button variant="outlined" color="primary" disabled={busy || !adding.number || !adding.period}
+            onClick={() => act('save_programme_month', { programme_id: programme.id, ...adding })}>Add month</Button>
+        </Grid>
+        {!!months.length && <Grid item>
+          <Button disabled={busy} onClick={() => act('generate_programme_months', { programme_id: programme.id })}>
+            Fill in missing months from the programme&apos;s dates
+          </Button>
+        </Grid>}
+      </Grid>
+      {error && <Typography role="alert" color="error">{error}</Typography>}
+    </DialogContent>
+    <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
   </Dialog>;
 }
 
@@ -124,9 +249,18 @@ export default function PwpSettingsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState(null);
+  const [rates, setRates] = useState(null);
+  const [months, setMonths] = useState(null);
   const selection = useSelection();
   const load = useCallback(() => request(SETTINGS)
-    .then((data) => { setProgrammes(data?.pwpProgrammeSettings?.programmes || []); setError(''); })
+    .then((data) => {
+      const rows = data?.pwpProgrammeSettings?.programmes || [];
+      setProgrammes(rows);
+      // keep an open dialog on the refreshed programme
+      setRates((old) => (old ? rows.find((row) => row.id === old.id) || null : old));
+      setMonths((old) => (old ? rows.find((row) => row.id === old.id) || null : old));
+      setError('');
+    })
     .catch((failure) => setError(pwpMessage(failure.message))), [request]);
   useEffect(() => { load(); }, [load]);
   const missing = (programmes || []).filter((programme) => !programme.wage || !programme.working_days).length;
@@ -167,8 +301,9 @@ export default function PwpSettingsPage() {
                 onChange={(event) => selection.toggle(ids, event.target.checked)} />
             </TableCell>
             <TableCell>Programme</TableCell>
-            <TableCell style={{ width: '30%' }}>Wage rate</TableCell>
-            <TableCell style={{ width: '35%' }}>Working-day limits (per member)</TableCell>
+            <TableCell style={{ width: '25%' }}>Wage rate</TableCell>
+            <TableCell style={{ width: '25%' }}>Working-day limits (per member)</TableCell>
+            <TableCell style={{ width: '22%' }}>Programme months</TableCell>
           </TableRow></TableHead>
           <TableBody>
             {programmes.map((programme) => <TableRow key={programme.id} hover selected={selection.has(programme.id)}>
@@ -184,6 +319,9 @@ export default function PwpSettingsPage() {
               <TableCell>
                 <SettingCell value={programme.wage} onClick={() => setEditing({ programmes: [programme], kind: 'wage' })}>
                   <Typography variant="body2">TZS {formatMoney(programme.wage?.daily_wage)} a day</Typography>
+                  <Link component="button" variant="caption" onClick={() => setRates(programme)}>
+                    {programme.wage_rates.length > 1 ? `${programme.wage_rates.length} rates` : 'Rate history'}
+                  </Link>
                 </SettingCell>
               </TableCell>
               <TableCell>
@@ -194,11 +332,26 @@ export default function PwpSettingsPage() {
                   </Typography>
                 </SettingCell>
               </TableCell>
+              <TableCell>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  {programme.months.length ? <div>
+                    <Typography variant="body2">{plural(programme.months.length, 'month')}</Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      {programme.months.filter((month) => month.is_active).length} active
+                    </Typography>
+                  </div> : <Typography variant="body2" color="textSecondary">Any month</Typography>}
+                  <Button size="small" color="primary" variant={programme.months.length ? 'text' : 'outlined'}
+                    startIcon={programme.months.length ? <Edit /> : <Add />}
+                    onClick={() => setMonths(programme)}>{programme.months.length ? 'Manage' : 'Set up'}</Button>
+                </div>
+              </TableCell>
             </TableRow>)}
           </TableBody>
         </Table>
       </>}
     </Section>
+    <RatesDialog request={request} programme={rates} onClose={() => setRates(null)} onChanged={load} />
+    <MonthsDialog request={request} programme={months} onClose={() => setMonths(null)} onChanged={load} />
     <SettingDialog request={request} editing={editing} onClose={() => setEditing(null)}
       onSaved={(message) => { setEditing(null); selection.clear(); setNotice(message); load(); }} />
   </div>;
