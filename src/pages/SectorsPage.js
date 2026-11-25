@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-  FormControlLabel, Grid, Paper, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  FormControlLabel, Grid, Paper, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@material-ui/core';
 import { Add } from '@material-ui/icons';
 import { Helmet } from '@openimis/fe-core';
@@ -184,8 +184,8 @@ function PendingChange({
 }
 
 function History({ history }) {
-  if (!history?.length) return null;
-  return <Section title="Earlier changes">
+  if (!history?.length) return <Typography color="textSecondary">No earlier changes.</Typography>;
+  return <>
     <Table size="small">
       <TableHead><TableRow>
         <TableCell>Proposed</TableCell><TableCell>Change</TableCell><TableCell>Outcome</TableCell><TableCell>Comments</TableCell>
@@ -205,7 +205,7 @@ function History({ history }) {
         </TableRow>)}
       </TableBody>
     </Table>
-  </Section>;
+  </>;
 }
 
 export default function SectorsPage() {
@@ -215,12 +215,14 @@ export default function SectorsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [proposing, setProposing] = useState(null);
+  const [tab, setTab] = useState('sectors');
   const load = useCallback(() => request(SECTORS)
     .then((data) => { setState(data?.pwpSectors || null); setError(''); })
     .catch((failure) => setError(pwpMessage(failure.message))), [request]);
   useEffect(() => { load(); }, [load]);
-  const done = (message) => { setProposing(null); setNotice(message); load(); };
   const permissions = state?.permissions || {};
+  const pending = state?.pending || [];
+  const done = (message, next) => { setProposing(null); setNotice(message); if (next) setTab(next); load(); };
 
   return <div className={classes.page}>
     <Helmet title="Sectors" />
@@ -228,46 +230,58 @@ export default function SectorsPage() {
       actions={permissions.manage && <Grid item>
         <Button variant="contained" color="primary" startIcon={<Add />} onClick={() => setProposing({})}>Propose a sector</Button>
       </Grid>}>
-      <Typography variant="body2" color="textSecondary" gutterBottom>
+      <Typography variant="body2" color="textSecondary">
         Only active sectors can be chosen when a subproject is captured. New sectors and changes take effect once a
         second user approves them. Deactivate a sector instead of removing it: subprojects already under it keep it.
       </Typography>
-      <Notice error={error} notice={notice} />
-      {!state && !error && <CircularProgress size={24} />}
-      {state && <Table size="small">
-        <TableHead><TableRow>
-          <TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Description</TableCell>
-          <TableCell align="right">Subprojects</TableCell><TableCell>Status</TableCell><TableCell>Last changed</TableCell>
-          {permissions.manage && <TableCell />}
-        </TableRow></TableHead>
-        <TableBody>
-          {!state.sectors.length && <TableRow><TableCell colSpan={7} align="center">
-            <Typography color="textSecondary">No sectors yet. Propose the first one so subprojects can be captured.</Typography>
-          </TableCell></TableRow>}
-          {state.sectors.map((sector) => <TableRow key={sector.id} hover style={{ opacity: sector.is_active ? 1 : 0.6 }}>
-            <TableCell><Typography variant="body2" style={{ fontWeight: 600 }}>{sector.code}</Typography></TableCell>
-            <TableCell>{sector.name}</TableCell>
-            <TableCell>{sector.description || '—'}</TableCell>
-            <TableCell align="right">{sector.used.toLocaleString()}</TableCell>
-            <TableCell>
-              <StatusChip status={sector.is_active ? 'APPROVED' : 'DRAFT'} label={sector.is_active ? 'Active' : 'Inactive'} />
-              {sector.pending && <Chip size="small" label="Change awaiting review" style={{ background: '#fff3e0', marginLeft: 6 }} />}
-            </TableCell>
-            <TableCell>{formatDate(sector.updated_at)}</TableCell>
-            {permissions.manage && <TableCell align="right">
-              <Button size="small" color="primary" disabled={sector.pending} onClick={() => setProposing(sector)}>
-                Propose change
-              </Button>
-            </TableCell>}
-          </TableRow>)}
-        </TableBody>
-      </Table>}
     </Section>
-    {!!state?.pending?.length && <Section title={`Changes awaiting review (${state.pending.length})`}>
-      {state.pending.map((change) => <PendingChange key={change.id} request={request} change={change}
-        permissions={permissions} onDone={done} />)}
-    </Section>}
-    <History history={state?.history} />
-    <ProposeDialog request={request} sector={proposing} onClose={() => setProposing(null)} onDone={done} />
+    <Paper className={classes.paper}>
+      <Tabs value={tab} onChange={(_, next) => { setTab(next); setNotice(''); }} indicatorColor="primary" textColor="primary"
+        style={{ borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
+        <Tab value="sectors" label={`Sectors${state ? ` (${state.sectors.length})` : ''}`} />
+        <Tab value="pending" label={`Awaiting review (${pending.length})`} />
+        <Tab value="history" label="Earlier changes" />
+      </Tabs>
+      <div className={classes.body}>
+        <Notice error={error} notice={notice} />
+        {!state && !error && <CircularProgress size={24} />}
+        {state && tab === 'sectors' && <Table size="small">
+          <TableHead><TableRow>
+            <TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Description</TableCell>
+            <TableCell align="right">Subprojects</TableCell><TableCell>Status</TableCell><TableCell>Last changed</TableCell>
+            {permissions.manage && <TableCell />}
+          </TableRow></TableHead>
+          <TableBody>
+            {!state.sectors.length && <TableRow><TableCell colSpan={7} align="center">
+              <Typography color="textSecondary">No sectors yet. Propose the first one so subprojects can be captured.</Typography>
+            </TableCell></TableRow>}
+            {state.sectors.map((sector) => <TableRow key={sector.id} hover style={{ opacity: sector.is_active ? 1 : 0.6 }}>
+              <TableCell><Typography variant="body2" style={{ fontWeight: 600 }}>{sector.code}</Typography></TableCell>
+              <TableCell>{sector.name}</TableCell>
+              <TableCell>{sector.description || '—'}</TableCell>
+              <TableCell align="right">{sector.used.toLocaleString()}</TableCell>
+              <TableCell>
+                <StatusChip status={sector.is_active ? 'APPROVED' : 'DRAFT'} label={sector.is_active ? 'Active' : 'Inactive'} />
+                {sector.pending && <Chip size="small" clickable label="Change awaiting review" onClick={() => setTab('pending')}
+                  style={{ background: '#fff3e0', marginLeft: 6 }} />}
+              </TableCell>
+              <TableCell>{formatDate(sector.updated_at)}</TableCell>
+              {permissions.manage && <TableCell align="right">
+                <Button size="small" color="primary" disabled={sector.pending} onClick={() => setProposing(sector)}>
+                  Propose change
+                </Button>
+              </TableCell>}
+            </TableRow>)}
+          </TableBody>
+        </Table>}
+        {state && tab === 'pending' && (pending.length
+          ? pending.map((change) => <PendingChange key={change.id} request={request} change={change}
+            permissions={permissions} onDone={(message) => done(message)} />)
+          : <Typography color="textSecondary">Nothing is awaiting review.</Typography>)}
+        {state && tab === 'history' && <History history={state.history} />}
+      </div>
+    </Paper>
+    <ProposeDialog request={request} sector={proposing} onClose={() => setProposing(null)}
+      onDone={(message) => done(message, 'pending')} />
   </div>;
 }

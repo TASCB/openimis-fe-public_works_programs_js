@@ -1,14 +1,16 @@
 /* eslint-disable camelcase */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Button, CircularProgress, Grid, MenuItem, Paper, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField,
+  Button, CircularProgress, Grid, Paper, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField,
   Typography,
 } from '@material-ui/core';
+import { Delete, Edit } from '@material-ui/icons';
 import {
   Helmet, historyPush, useHistory, useModulesManager,
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import SubprojectParticipants from '../components/SubprojectParticipants';
+import CaptureSubprojectDialog from '../components/CaptureSubprojectDialog';
 import {
   Confirm, EventHistory, Fact, FlowStepper, Notice, ReturnedNote, ReviewActions, STATUS, Section, StatusChip, formatDate,
   formatMoney, formatMonth, formatPeriod, plural, pwpMessage, useStyles,
@@ -22,7 +24,6 @@ import { ROUTE_REF_MUSTER_ROLL, ROUTE_REF_SUBPROJECTS } from '../constants';
  */
 
 const SPD = `query PwpSpd($id: UUID!) { pwpSpd(spdId: $id) }`;
-const SECTORS = `query PwpSectors { pwpSectors }`;
 const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { executePwp(action: $action, data: $data) { result } }`;
 const TAB_FOR_STEP = { 1: 'details', 2: 'participants', 3: 'participants', 4: 'musters' };
 
@@ -38,16 +39,12 @@ function captions(spd) {
   ];
 }
 
-function Details({ request, spd, onChanged }) {
+function Details({
+  request, spd, onChanged, onEdit,
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [values, setValues] = useState({});
-  const [sectors, setSectors] = useState([]);
-  useEffect(() => setValues({
-    name: spd.name, sector_id: spd.sector_id, description: spd.description, budget: spd.budget,
-    start_date: spd.start_date, end_date: spd.end_date,
-  }), [spd]);
   const act = async (action, data, message) => {
     setBusy(true); setError(''); setNotice('');
     try {
@@ -60,27 +57,17 @@ function Details({ request, spd, onChanged }) {
       return false;
     } finally { setBusy(false); }
   };
-  const correcting = spd.status === 'RETURNED' && spd.permissions.capture;
-  useEffect(() => {
-    if (!correcting) return undefined;
-    let active = true;
-    request(SECTORS).then((data) => {
-      if (!active) return;
-      const list = data?.pwpSectors?.sectors || [];
-      // a sector deactivated since capture stays selectable for this subproject
-      setSectors(list.some((sector) => sector.id === spd.sector_id) ? list : [{ id: spd.sector_id, name: spd.sector }, ...list]);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [correcting, request, spd.sector_id, spd.sector]);
   const returned = spd.status === 'RETURNED'
     ? spd.events.find((event) => event.object === 'Subproject' && event.to_status === 'RETURNED') : null;
-  const field = (key, label, props = {}) => <Grid item xs={12} md={props.md || 6}>
-    <TextField fullWidth variant="outlined" margin="dense" label={label} value={values[key] ?? ''}
-      InputLabelProps={{ shrink: true }} onChange={(event) => setValues({ ...values, [key]: event.target.value })} {...props} />
-  </Grid>;
 
   return <>
     <Notice error={error} notice={notice} />
+    {returned && <>
+      <ReturnedNote event={returned} />
+      {spd.editable && <Button variant="contained" color="primary" style={{ marginBottom: 16 }} onClick={onEdit}>
+        Correct and send to PAA review
+      </Button>}
+    </>}
     <Grid container spacing={2}>
       <Fact label="Sector">{spd.sector}</Fact>
       <Fact label="Budget">TZS {formatMoney(spd.budget)}</Fact>
@@ -95,27 +82,6 @@ function Details({ request, spd, onChanged }) {
         onDecide={(stage, decision, comment) => act(`${stage}_spd`, { decision, comment },
           decision === 'APPROVED' ? `Approved by ${stage.toUpperCase()}.` : 'The subproject was returned for correction.')} />
     </div>
-    {correcting && <Paper variant="outlined" style={{ padding: 16, marginTop: 16 }}>
-      <Typography variant="subtitle1" gutterBottom>Correct and resubmit</Typography>
-      <ReturnedNote event={returned} />
-      <Grid container spacing={1}>
-        {field('name', 'Subproject name')}
-        {field('sector_id', 'Sector', {
-          select: true, children: sectors.map((sector) => <MenuItem key={sector.id} value={sector.id}>{sector.name}</MenuItem>),
-        })}
-        {field('description', 'Description', { md: 12, multiline: true, rows: 2 })}
-        {field('start_date', 'Start date', { md: 4, type: 'date' })}
-        {field('end_date', 'End date', { md: 4, type: 'date' })}
-        {field('budget', 'Budget (TZS)', { md: 4, type: 'number' })}
-      </Grid>
-      <Typography variant="caption" color="textSecondary" display="block">
-        The programme and location stay as captured.
-      </Typography>
-      <Button variant="contained" color="primary" style={{ marginTop: 8 }} disabled={busy}
-        onClick={() => act('resubmit_spd', values, 'The subproject was resubmitted for PAA review.')}>
-        Resubmit for PAA review
-      </Button>
-    </Paper>}
   </>;
 }
 
@@ -204,19 +170,44 @@ export default function SubprojectPage({ match }) {
   const [spd, setSpd] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [actionError, setActionError] = useState('');
   const load = useCallback(() => request(SPD, { id: spdId })
     .then((data) => { setSpd(data?.pwpSpd || null); setError(''); })
     .catch((failure) => setError(pwpMessage(failure.message))), [request, spdId]);
   useEffect(() => { setSpd(null); setTab(null); load(); }, [load]);
   const back = () => historyPush(modulesManager, history, ROUTE_REF_SUBPROJECTS);
   const current = tab || (spd && TAB_FOR_STEP[spd.step]) || 'details';
+  const remove = async () => {
+    setBusy(true); setActionError('');
+    try {
+      await request(EXECUTE, { action: 'delete_spd', data: { id: spd.id } });
+      back();
+    } catch (failure) {
+      setActionError(pwpMessage(failure.message));
+      setDeleting(false);
+    } finally { setBusy(false); }
+  };
 
   return <div className={classes.page}>
     <Helmet title={spd ? `Subproject: ${spd.name}` : 'Subproject'} />
     {error && <Section title="Subproject" back={back}><Typography role="alert" color="error">{error}</Typography></Section>}
     {!error && !spd && <CircularProgress size={24} style={{ margin: 24 }} />}
     {spd && <>
-      <Section title={spd.name} subtitle={`${spd.programme.code} · ${spd.programme.name}`} back={back}>
+      <Section title={spd.name} subtitle={`${spd.programme.code} · ${spd.programme.name}`} back={back}
+        actions={(spd.editable || spd.deletable) && <>
+          {spd.editable && <Grid item>
+            <Button variant="outlined" color="primary" startIcon={<Edit />} onClick={() => setEditing(true)}>Edit</Button>
+          </Grid>}
+          {spd.deletable && <Grid item>
+            <Button variant="outlined" startIcon={<Delete />} style={{ color: '#c62828', borderColor: '#ef9a9a' }}
+              onClick={() => setDeleting(true)}>Delete</Button>
+          </Grid>}
+        </>}>
+        <Notice error={actionError} notice={notice} />
         <Grid container spacing={2}>
           <Fact label="Location">{spd.place.slice(0, 3).join(', ')}</Fact>
           <Fact label="Period">{formatPeriod(spd.start_date, spd.end_date)}</Fact>
@@ -233,7 +224,7 @@ export default function SubprojectPage({ match }) {
           <Tab value="history" label="History" />
         </Tabs>
         <div className={classes.body}>
-          {current === 'details' && <Details request={request} spd={spd} onChanged={load} />}
+          {current === 'details' && <Details request={request} spd={spd} onChanged={load} onEdit={() => setEditing(true)} />}
           {current === 'participants' && <SubprojectParticipants request={request} spd={spd} onChanged={load} />}
           {current === 'musters' && <MusterRolls request={request} spd={spd} onChanged={load}
             openMuster={(roll) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [roll.id])} />}
@@ -242,7 +233,19 @@ export default function SubprojectPage({ match }) {
       </Paper>
       <Typography variant="caption" color="textSecondary" style={{ display: 'block', margin: '0 16px' }}>
         Captured {formatDate(spd.created_at)}.
+        {spd.status === 'APPROVED' && ' Approved subprojects cannot be edited or deleted: their participants and attendance depend on them.'}
       </Typography>
+      <CaptureSubprojectDialog request={request} open={editing} spd={spd} programmes={[spd.programme]}
+        onClose={() => setEditing(false)}
+        onCaptured={async () => {
+          setEditing(false); setTab('details');
+          setNotice('The subproject was saved and sent to PAA review.');
+          await load();
+        }} />
+      <Confirm open={deleting} title={`Delete ${spd.name}?`} confirm="Delete subproject" busy={busy}
+        onCancel={() => setDeleting(false)} onConfirm={remove}>
+        It is removed with its review so far; its history stays in the audit log. This cannot be undone.
+      </Confirm>
     </>}
   </div>;
 }
