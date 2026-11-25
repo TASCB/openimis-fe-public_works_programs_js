@@ -4,7 +4,7 @@
 import React from 'react';
 import flatten from 'flat';
 import {
-  Assignment, Build, Category, EventNote, Room, Work,
+  Assignment, Build, Category, Dashboard, EventNote, Room, Work,
 } from '@material-ui/icons';
 import { FormattedMessage } from '@openimis/fe-core';
 import messages_en from './translations/en.json';
@@ -19,6 +19,7 @@ import SubprojectPage from './pages/SubprojectPage';
 import SectorsPage from './pages/SectorsPage';
 import MusterRollPage from './pages/MusterRollPage';
 import MusterRollsPage from './pages/MusterRollsPage';
+import HubPage from './pages/HubPage';
 import CreateProjectPage from './pages/CreateProjectPage';
 import WorkAttendancesPage from './pages/WorkAttendancesPage';
 import WorkAttendancePage from './pages/WorkAttendancePage';
@@ -54,7 +55,6 @@ import {
   RIGHT_ACTIVITY_TYPE_DELETE,
   RIGHT_ACTIVITY_TYPE_SEARCH,
   RIGHT_ACTIVITY_TYPE_UPDATE,
-  RIGHT_BENEFIT_PLAN_SEARCH,
   RIGHT_PROJECT_ACTIVITY_SEARCH,
   RIGHT_PWP_LOCATION_APPROVE,
   RIGHT_PWP_LOCATION_SUBMIT,
@@ -75,6 +75,7 @@ import {
   ROUTE_SECTORS,
   ROUTE_MUSTER_ROLL,
   ROUTE_MUSTER_ROLLS,
+  ROUTE_HUB,
   ROUTE_REF_MUSTER_ROLL,
   ROUTE_REF_PROJECT_ACTIVITIES,
   ROUTE_REF_PROJECT_ACTIVITY,
@@ -95,6 +96,7 @@ const DEFAULT_CONFIG = {
     { path: 'publicWorksPrograms/workspace', component: PwpWorkspacePage },
     { path: ROUTE_SUBPROJECTS, component: SubprojectsPage },
     { path: ROUTE_SECTORS, component: SectorsPage },
+    { path: ROUTE_HUB, component: HubPage },
     { path: ROUTE_MUSTER_ROLLS, component: MusterRollsPage },
     { path: `${ROUTE_MUSTER_ROLL}/:muster_uuid`, component: MusterRollPage },
     { path: `${ROUTE_SUBPROJECT}/:spd_uuid`, component: SubprojectPage },
@@ -133,20 +135,11 @@ const DEFAULT_CONFIG = {
   // Items of the top-level "Public Works" menu (PublicWorksMainMenu)
   [PUBLIC_WORKS_MAIN_MENU_CONTRIBUTION_KEY]: [
     {
-      // social_protection's programme (benefit plan) list, under the id its own menu item has, so a fe-core
-      // `menus` configuration that lists `socialProtection.benefitPlans` here shows it
-      text: 'Programs',
-      icon: <Assignment />,
-      route: '/benefitPlans',
-      filter: (rights) => rights.includes(RIGHT_BENEFIT_PLAN_SEARCH),
-      id: 'socialProtection.benefitPlans',
-    },
-    {
-      text: 'Programme locations',
-      icon: <Room />,
-      route: `/${ROUTE_PROGRAMME_LOCATIONS}`,
-      filter: (rights) => [RIGHT_PWP_LOCATION_SUBMIT, RIGHT_PWP_LOCATION_APPROVE].some((right) => rights.includes(right)),
-      id: 'publicWorksPrograms.programmeLocations',
+      text: 'Hub',
+      icon: <Dashboard />,
+      route: `/${ROUTE_HUB}`,
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      id: 'publicWorksPrograms.hub',
     },
     {
       text: 'Subprojects',
@@ -163,7 +156,7 @@ const DEFAULT_CONFIG = {
       id: 'publicWorksPrograms.musterRolls',
     },
     {
-      text: 'Wage & working-day settings',
+      text: 'Wage & working days',
       icon: <Build />,
       route: '/publicWorksPrograms/settings',
       filter: (rights) => rights.includes(RIGHT_PWP_SETTINGS_MANAGE),
@@ -175,6 +168,13 @@ const DEFAULT_CONFIG = {
       route: `/${ROUTE_SECTORS}`,
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
       id: 'publicWorksPrograms.sectors',
+    },
+    {
+      text: 'Programme locations',
+      icon: <Room />,
+      route: `/${ROUTE_PROGRAMME_LOCATIONS}`,
+      filter: (rights) => [RIGHT_PWP_LOCATION_SUBMIT, RIGHT_PWP_LOCATION_APPROVE].some((right) => rights.includes(right)),
+      id: 'publicWorksPrograms.programmeLocations',
     },
     {
       text: <FormattedMessage module={MODULE_NAME} id="menu.projects" />,

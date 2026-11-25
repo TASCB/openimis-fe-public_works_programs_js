@@ -5,7 +5,7 @@ import {
   Paper, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@material-ui/core';
 import { makeStyles } from '@material-ui/core/styles';
-import { ChevronLeft } from '@material-ui/icons';
+import { ChevronLeft, InboxOutlined } from '@material-ui/icons';
 
 /*
  * Building blocks shared by the Public Works pages, so programme, subproject, participant and muster screens look
@@ -205,4 +205,44 @@ export function EventHistory({ events }) {
       </TableRow>)}
     </TableBody>
   </Table>;
+}
+
+/** What a list shows when it has nothing: an icon, what is missing, what to do about it. */
+export function EmptyState({
+  icon: Icon = InboxOutlined, title, children, action,
+}) {
+  return <div style={{ textAlign: 'center', padding: '40px 16px' }}>
+    <Icon style={{ fontSize: 48, color: 'rgba(0,0,0,0.26)' }} />
+    <Typography variant="subtitle1" style={{ marginTop: 8 }}>{title}</Typography>
+    {children && <Typography variant="body2" color="textSecondary" style={{ maxWidth: 520, margin: '4px auto 0' }}>
+      {children}
+    </Typography>}
+    {action && <div style={{ marginTop: 16 }}>{action}</div>}
+  </div>;
+}
+
+/** The bar above a table while rows are ticked: how many, clear, and the bulk actions. */
+export function SelectionBar({ count, noun, onClear, children }) {
+  if (!count) return null;
+  return <Paper variant="outlined" role="status" style={{
+    display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    padding: '6px 12px', margin: '0 0 12px', background: '#e3f2fd', borderColor: '#90caf9',
+  }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Typography variant="body2"><strong>{plural(count, noun)} selected</strong></Typography>
+      <Button size="small" color="primary" onClick={onClear}>Clear selection</Button>
+    </div>
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{children}</div>
+  </Paper>;
+}
+
+/** Ticked rows of a table: a Set of ids with page-level select all. */
+export function useSelection() {
+  const [selected, setSelected] = useState(() => new Set());
+  const toggle = (ids, checked) => setSelected((old) => {
+    const next = new Set(old);
+    ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
+    return next;
+  });
+  return { selected, toggle, clear: () => setSelected(new Set()), has: (id) => selected.has(id) };
 }

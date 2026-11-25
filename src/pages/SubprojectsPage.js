@@ -32,6 +32,9 @@ const STAGES = [
   ['TMU_REVIEW', 'Awaiting TMU review'],
   ['RETURNED', 'Returned for correction'],
   ['PARTICIPANTS', 'Registering participants'],
+  ['LIST_REVIEW', 'Participant list under review'],
+  ['LIST_PAA_REVIEW', 'Participant list awaiting PAA'],
+  ['LIST_TMU_REVIEW', 'Participant list awaiting TMU'],
   ['ATTENDANCE', 'In attendance'],
 ];
 
@@ -108,6 +111,8 @@ export default function SubprojectsPage() {
   const [capturing, setCapturing] = useState(false);
   const [programmeFilter, setProgrammeFilter] = useState('');
   const open = (id) => historyPush(modulesManager, history, ROUTE_REF_SUBPROJECT, [id]);
+  // opened from the hub with ?stage=…: start filtered on it
+  const [initial] = useState(() => new URLSearchParams(window.location.search).get('stage'));
 
   const fetch = ({ filters = {}, page = 0, pageSize = 10 }) => {
     const value = (id) => filters[id]?.value || null;
@@ -134,6 +139,7 @@ export default function SubprojectsPage() {
     <Searcher
       module={MODULE_NAME}
       FilterPane={SubprojectFilter}
+      defaultFilters={initial ? { status: { value: initial, filter: initial } } : undefined}
       filtersToQueryParams={(searcherState) => searcherState}
       fetch={fetch}
       items={state.spds}

@@ -31,6 +31,7 @@ const STAGES = [
   ['RETURNED', 'Returned for correction'],
   ['PAA_REVIEW', 'Awaiting PAA review'],
   ['TMU_REVIEW', 'Awaiting TMU review'],
+  ['REVIEW', 'Under PAA or TMU review'],
   ['AWAITING_PAYROLL', 'Approved, payroll not generated'],
   ['PAYROLL', 'In a payroll'],
 ];
@@ -84,6 +85,8 @@ export default function MusterRollsPage() {
     fetching: false, fetched: false, error: null, musters: [], total: 0, programmes: [],
   });
   const open = (id) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [id]);
+  // opened from the hub with ?status=…: start filtered on it
+  const [initial] = useState(() => new URLSearchParams(window.location.search).get('status'));
 
   const fetch = ({ filters = {}, page = 0, pageSize = 25 }) => {
     const value = (id) => filters[id]?.value || null;
@@ -114,6 +117,7 @@ export default function MusterRollsPage() {
       <Searcher
         module={MODULE_NAME}
         FilterPane={MusterFilter}
+        defaultFilters={initial ? { status: { value: initial, filter: initial } } : undefined}
         filtersToQueryParams={(searcherState) => searcherState}
         fetch={fetch}
         items={state.musters}

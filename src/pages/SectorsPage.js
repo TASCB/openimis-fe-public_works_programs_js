@@ -1,14 +1,17 @@
 /* eslint-disable camelcase */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-  FormControlLabel, Grid, Paper, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
+  Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+  FormControlLabel, Grid, Paper, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@material-ui/core';
-import { Add } from '@material-ui/icons';
+import {
+  Add, Category, DoneAll, History as HistoryIcon,
+} from '@material-ui/icons';
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  Notice, Section, StatusChip, formatDate, formatDateTime, pwpMessage, useStyles,
+  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatDateTime, plural, pwpMessage, useSelection,
+  useStyles,
 } from '../components/pwpUi';
 
 /*
@@ -184,7 +187,11 @@ function PendingChange({
 }
 
 function History({ history }) {
-  if (!history?.length) return <Typography color="textSecondary">No earlier changes.</Typography>;
+  if (!history?.length) {
+    return <EmptyState icon={HistoryIcon} title="No earlier changes">
+      Approved, returned and withdrawn proposals are listed here with who decided and why.
+    </EmptyState>;
+  }
   return <>
     <Table size="small">
       <TableHead><TableRow>
@@ -208,6 +215,59 @@ function History({ history }) {
   </>;
 }
 
+/** Propose activating or deactivating every ticked sector, one proposal each; they still need a reviewer. */
+function BulkStatusDialog({
+  request, bulk, onClose, onDone,
+}) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { setNote(''); setError(''); }, [bulk]);
+  if (!bulk) return null;
+  const word = bulk.active ? 'activation' : 'deactivation';
+  const submit = async () => {
+    setBusy(true); setError('');
+    const failed = [];
+    // eslint-disable-next-line no-restricted-syntax
+    for (const sector of bulk.sectors) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await request(EXECUTE, {
+          action: 'propose_sector',
+          data: {
+            id: sector.id, code: sector.code, name: sector.name, description: sector.description,
+            is_active: bulk.active, note,
+          },
+        });
+      } catch (failure) {
+        failed.push(`${sector.code}: ${pwpMessage(failure.message)}`);
+      }
+    }
+    setBusy(false);
+    if (failed.length === bulk.sectors.length) { setError(failed.join(' · ')); return; }
+    onDone(`${plural(bulk.sectors.length - failed.length, `${word} proposal`)} submitted for review.`
+      + (failed.length ? ` Not submitted: ${failed.join(' · ')}` : ''));
+  };
+  return <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <DialogTitle>Propose {word} of {plural(bulk.sectors.length, 'sector')}</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        {bulk.sectors.map((sector) => sector.name).join(', ')}. Each becomes a proposal another user must approve;
+        until then the sectors stay as they are.
+      </DialogContentText>
+      <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label="Note for the reviewer (optional)"
+        value={note} InputLabelProps={{ shrink: true }} onChange={(event) => setNote(event.target.value)} />
+      {error && <Typography role="alert" color="error">{error}</Typography>}
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={onClose}>Cancel</Button>
+      <Button color="primary" variant="contained" disabled={busy} onClick={submit}>
+        {busy ? 'Submitting…' : 'Submit for review'}
+      </Button>
+    </DialogActions>
+  </Dialog>;
+}
+
 export default function SectorsPage() {
   const classes = useStyles();
   const request = usePwpRequest('PWP_SECTORS');
@@ -215,21 +275,32 @@ export default function SectorsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [proposing, setProposing] = useState(null);
-  const [tab, setTab] = useState('sectors');
+  const [bulk, setBulk] = useState(null);
+  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') || 'sectors'));
+  const selection = useSelection();
   const load = useCallback(() => request(SECTORS)
     .then((data) => { setState(data?.pwpSectors || null); setError(''); })
     .catch((failure) => setError(pwpMessage(failure.message))), [request]);
   useEffect(() => { load(); }, [load]);
   const permissions = state?.permissions || {};
   const pending = state?.pending || [];
-  const done = (message, next) => { setProposing(null); setNotice(message); if (next) setTab(next); load(); };
+  const done = (message, next) => {
+    setProposing(null); setBulk(null); selection.clear(); setNotice(message);
+    if (next) setTab(next);
+    load();
+  };
+  // a sector with a change awaiting review cannot take another, so it cannot be ticked
+  const selectable = (state?.sectors || []).filter((sector) => !sector.pending).map((sector) => sector.id);
+  const ticked = selectable.filter((id) => selection.has(id)).length;
+  const chosen = (state?.sectors || []).filter((sector) => selection.has(sector.id));
+  const propose = <Button variant="contained" color="primary" startIcon={<Add />} onClick={() => setProposing({})}>
+    Propose a sector
+  </Button>;
 
   return <div className={classes.page}>
     <Helmet title="Sectors" />
     <Section title="Sectors" subtitle="The sectors subprojects are captured under"
-      actions={permissions.manage && <Grid item>
-        <Button variant="contained" color="primary" startIcon={<Add />} onClick={() => setProposing({})}>Propose a sector</Button>
-      </Grid>}>
+      actions={permissions.manage && <Grid item>{propose}</Grid>}>
       <Typography variant="body2" color="textSecondary">
         Only active sectors can be chosen when a subproject is captured. New sectors and changes take effect once a
         second user approves them. Deactivate a sector instead of removing it: subprojects already under it keep it.
@@ -245,43 +316,76 @@ export default function SectorsPage() {
       <div className={classes.body}>
         <Notice error={error} notice={notice} />
         {!state && !error && <CircularProgress size={24} />}
-        {state && tab === 'sectors' && <Table size="small">
-          <TableHead><TableRow>
-            <TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Description</TableCell>
-            <TableCell align="right">Subprojects</TableCell><TableCell>Status</TableCell><TableCell>Last changed</TableCell>
-            {permissions.manage && <TableCell />}
-          </TableRow></TableHead>
-          <TableBody>
-            {!state.sectors.length && <TableRow><TableCell colSpan={7} align="center">
-              <Typography color="textSecondary">No sectors yet. Propose the first one so subprojects can be captured.</Typography>
-            </TableCell></TableRow>}
-            {state.sectors.map((sector) => <TableRow key={sector.id} hover style={{ opacity: sector.is_active ? 1 : 0.6 }}>
-              <TableCell><Typography variant="body2" style={{ fontWeight: 600 }}>{sector.code}</Typography></TableCell>
-              <TableCell>{sector.name}</TableCell>
-              <TableCell>{sector.description || '—'}</TableCell>
-              <TableCell align="right">{sector.used.toLocaleString()}</TableCell>
-              <TableCell>
-                <StatusChip status={sector.is_active ? 'APPROVED' : 'DRAFT'} label={sector.is_active ? 'Active' : 'Inactive'} />
-                {sector.pending && <Chip size="small" clickable label="Change awaiting review" onClick={() => setTab('pending')}
-                  style={{ background: '#fff3e0', marginLeft: 6 }} />}
-              </TableCell>
-              <TableCell>{formatDate(sector.updated_at)}</TableCell>
-              {permissions.manage && <TableCell align="right">
-                <Button size="small" color="primary" disabled={sector.pending} onClick={() => setProposing(sector)}>
-                  Propose change
-                </Button>
+        {state && tab === 'sectors' && !state.sectors.length && <EmptyState icon={Category} title="No sectors yet"
+          action={permissions.manage && propose}>
+          Subprojects are captured under a sector such as Roads, Water or Forestry. Propose the first one; once another
+          user approves it, it can be chosen when capturing a subproject.
+        </EmptyState>}
+        {state && tab === 'sectors' && !!state.sectors.length && <>
+          {permissions.manage && <SelectionBar count={selection.selected.size} noun="sector" onClear={selection.clear}>
+            <Button size="small" variant="contained" color="primary" disabled={!chosen.some((sector) => !sector.is_active)}
+              onClick={() => setBulk({ active: true, sectors: chosen.filter((sector) => !sector.is_active) })}>
+              Propose activation
+            </Button>
+            <Button size="small" variant="contained" color="primary" disabled={!chosen.some((sector) => sector.is_active)}
+              onClick={() => setBulk({ active: false, sectors: chosen.filter((sector) => sector.is_active) })}>
+              Propose deactivation
+            </Button>
+          </SelectionBar>}
+          <Table size="small">
+            <TableHead><TableRow>
+              {permissions.manage && <TableCell padding="checkbox">
+                <Checkbox color="primary" disabled={!selectable.length}
+                  checked={!!selectable.length && ticked === selectable.length}
+                  indeterminate={ticked > 0 && ticked < selectable.length}
+                  inputProps={{ 'aria-label': 'Select every sector' }}
+                  onChange={(event) => selection.toggle(selectable, event.target.checked)} />
               </TableCell>}
-            </TableRow>)}
-          </TableBody>
-        </Table>}
+              <TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Description</TableCell>
+              <TableCell align="right">Subprojects</TableCell><TableCell>Status</TableCell><TableCell>Last changed</TableCell>
+              {permissions.manage && <TableCell />}
+            </TableRow></TableHead>
+            <TableBody>
+              {state.sectors.map((sector) => <TableRow key={sector.id} hover selected={selection.has(sector.id)}
+                style={{ opacity: sector.is_active ? 1 : 0.6 }}>
+                {permissions.manage && <TableCell padding="checkbox">
+                  <Tooltip title={sector.pending ? 'A change to this sector is awaiting review' : ''}>
+                    <span><Checkbox color="primary" disabled={sector.pending} checked={selection.has(sector.id)}
+                      inputProps={{ 'aria-label': `Select ${sector.name}` }}
+                      onChange={(event) => selection.toggle([sector.id], event.target.checked)} /></span>
+                  </Tooltip>
+                </TableCell>}
+                <TableCell><Typography variant="body2" style={{ fontWeight: 600 }}>{sector.code}</Typography></TableCell>
+                <TableCell>{sector.name}</TableCell>
+                <TableCell>{sector.description || '—'}</TableCell>
+                <TableCell align="right">{sector.used.toLocaleString()}</TableCell>
+                <TableCell>
+                  <StatusChip status={sector.is_active ? 'APPROVED' : 'DRAFT'} label={sector.is_active ? 'Active' : 'Inactive'} />
+                  {sector.pending && <Chip size="small" clickable label="Change awaiting review" onClick={() => setTab('pending')}
+                    style={{ background: '#fff3e0', marginLeft: 6 }} />}
+                </TableCell>
+                <TableCell>{formatDate(sector.updated_at)}</TableCell>
+                {permissions.manage && <TableCell align="right">
+                  <Button size="small" color="primary" disabled={sector.pending} onClick={() => setProposing(sector)}>
+                    Propose change
+                  </Button>
+                </TableCell>}
+              </TableRow>)}
+            </TableBody>
+          </Table>
+        </>}
         {state && tab === 'pending' && (pending.length
           ? pending.map((change) => <PendingChange key={change.id} request={request} change={change}
             permissions={permissions} onDone={(message) => done(message)} />)
-          : <Typography color="textSecondary">Nothing is awaiting review.</Typography>)}
+          : <EmptyState icon={DoneAll} title="Nothing is awaiting review">
+            New sectors and changes proposed by settings managers wait here until another user approves or returns them.
+          </EmptyState>)}
         {state && tab === 'history' && <History history={state.history} />}
       </div>
     </Paper>
     <ProposeDialog request={request} sector={proposing} onClose={() => setProposing(null)}
+      onDone={(message) => done(message, 'pending')} />
+    <BulkStatusDialog request={request} bulk={bulk} onClose={() => setBulk(null)}
       onDone={(message) => done(message, 'pending')} />
   </div>;
 }

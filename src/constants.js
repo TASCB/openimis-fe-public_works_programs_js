@@ -75,3 +75,4 @@ export const ROUTE_SECTORS = 'publicWorksPrograms/sectors';
 export const ROUTE_MUSTER_ROLL = 'publicWorksPrograms/musterRolls/musterRoll';
 export const ROUTE_REF_MUSTER_ROLL = 'publicWorksPrograms.route.musterRoll';
 export const ROUTE_MUSTER_ROLLS = 'publicWorksPrograms/musterRolls';
+export const ROUTE_HUB = 'publicWorksPrograms/hub';
