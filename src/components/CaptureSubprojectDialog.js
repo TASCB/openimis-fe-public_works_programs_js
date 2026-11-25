@@ -100,10 +100,10 @@ export default function CaptureSubprojectDialog({
     <DialogContent>
       <Typography variant="body2" color="textSecondary" gutterBottom>
         A subproject sits in a ward or village inside one of the programme&apos;s working PAAs. Its participants are
-        chosen later from the programme&apos;s registered households there. PAA and TMU review it first.
+        chosen later from the programme&apos;s registered households there. It is reviewed first.
       </Typography>
       {spd && <Typography variant="body2" style={{ color: '#e65100' }} gutterBottom>
-        Saving sends it back to PAA review: any approval it already had no longer stands.
+        Saving sends it back to review: any approval it already had no longer stands.
       </Typography>}
       <Grid container spacing={1}>
         <Field md={12} select label="Programme" value={programmeId} disabled={!!spd} onChange={(value) => { setProgrammeId(value); set('location_id')(''); }}>
@@ -141,7 +141,7 @@ export default function CaptureSubprojectDialog({
     <DialogActions>
       <Button onClick={onClose}>Cancel</Button>
       <Button color="primary" variant="contained" disabled={busy || !complete} onClick={submit}>
-        {busy ? 'Saving…' : spd ? 'Save and send to PAA review' : 'Submit for PAA review'}
+        {busy ? 'Saving…' : spd ? 'Save and send to review' : 'Submit for review'}
       </Button>
     </DialogActions>
   </Dialog>;

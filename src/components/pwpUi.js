@@ -57,6 +57,7 @@ export const STATUS = {
   DRAFT: { label: 'Draft', background: '#eceff1' },
   PAA_REVIEW: { label: 'Awaiting PAA review', background: '#fff3e0' },
   TMU_REVIEW: { label: 'Awaiting TMU review', background: '#fff3e0' },
+  IN_REVIEW: { label: 'Under review', background: '#fff3e0' },
   APPROVED: { label: 'Approved', background: '#e8f5e9' },
   RETURNED: { label: 'Returned for correction', background: '#ffebee' },
   NONE: { label: 'Not started', background: '#eceff1' },
@@ -116,41 +117,58 @@ export function ReturnedNote({ event }) {
   </Paper>;
 }
 
+/** Who signed which step of a review, e.g. "PAA review: Asha · TMU review: Juma". */
+export function signatures(review) {
+  return (review?.steps || []).filter((step) => step.status === 'APPROVED' && step.by)
+    .map((step) => `${step.label}: ${step.by}`).join(' · ');
+}
+
+/** The steps of a review in order: signed (with who), current, still to come. */
+export function ReviewSteps({ review }) {
+  if (!review?.steps?.length) return null;
+  return <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: '4px 0 12px' }}>
+    {review.steps.map((step, index) => {
+      const current = review.current?.order === step.order;
+      const done = step.status === 'APPROVED';
+      return <React.Fragment key={step.order}>
+        {index > 0 && <Typography variant="caption" color="textSecondary">→</Typography>}
+        <Chip size="small" variant={done || current ? 'default' : 'outlined'}
+          style={{ background: done ? '#e8f5e9' : current ? '#fff3e0' : undefined }}
+          label={done ? `${step.label} ✓ ${step.by || ''}` : current ? `${step.label} · now` : step.label} />
+      </React.Fragment>;
+    })}
+  </div>;
+}
+
 /**
- * PAA then TMU review of a subproject, its participant list or a muster roll. Shows the buttons the user may press
- * at the current stage, or who has to act next.
+ * The current step of a review (subproject, participant list, muster roll or participant change). The steps come
+ * from the record's approval flow, configured under Approvals → Flow configuration; the buttons show only to someone
+ * who may sign the current step, otherwise who is awaited.
  */
 export function ReviewActions({
-  status, permissions, what, busy, onDecide,
+  review, what, busy, onDecide,
 }) {
   const [returning, setReturning] = useState(false);
   const [comment, setComment] = useState('');
-  const stage = { PAA_REVIEW: 'paa', TMU_REVIEW: 'tmu' }[status];
-  if (!stage) return null;
-  const who = stage.toUpperCase();
+  if (!review?.current) return null;
+  const step = review.current.label;
   const decide = async (decision) => {
-    const ok = await onDecide(stage, decision, comment);
+    const ok = await onDecide(decision, comment);
     if (ok !== false) { setReturning(false); setComment(''); }
   };
-  if (!permissions?.[stage]) {
-    return <Typography variant="body2" color="textSecondary">
-      Waiting for a {who} officer to approve the {what} or return it for correction.
-    </Typography>;
-  }
   return <>
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+    <ReviewSteps review={review} />
+    {!review.can_decide && <Typography variant="body2" color="textSecondary">{review.why_not}</Typography>}
+    {review.can_decide && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       <Button variant="contained" color="primary" disabled={busy} onClick={() => decide('APPROVED')}>
-        Approve as {who}
+        Approve · {step}
       </Button>
       <Button variant="outlined" disabled={busy} onClick={() => setReturning(true)}>Return for correction</Button>
-      {stage === 'tmu' && <Typography variant="caption" color="textSecondary">
-        The TMU approval must come from a different officer than the PAA approval.
-      </Typography>}
-    </div>
+    </div>}
     <Dialog open={returning} onClose={() => setReturning(false)} fullWidth maxWidth="sm">
       <DialogTitle>Return the {what}</DialogTitle>
       <DialogContent>
-        <DialogContentText>Explain what must be corrected. The {what} goes back to the facilitator.</DialogContentText>
+        <DialogContentText>Explain what must be corrected. The {what} goes back to whoever sent it.</DialogContentText>
         <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label="Comments" value={comment}
           onChange={(event) => setComment(event.target.value)} />
       </DialogContent>
@@ -179,6 +197,8 @@ export function Confirm({
 }
 
 const ACTIONS = {
+  review_spd: 'Review', review_list: 'Review', review_muster: 'Review', review_change: 'Review',
+  raise_participant_change: 'Exit raised', withdraw_participant_change: 'Withdrawn',
   propose_sector: 'Proposed', review_sector: 'Reviewed', withdraw_sector: 'Withdrawn',
   capture_spd: 'Captured', resubmit_spd: 'Resubmitted', paa_spd: 'PAA decision', tmu_spd: 'TMU decision',
   save_participants: 'List saved', submit_participants: 'List submitted', paa_participants: 'PAA decision',

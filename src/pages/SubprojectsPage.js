@@ -28,18 +28,16 @@ const SPDS = `query PwpSpds($programme: UUID, $search: String, $status: String, 
 
 const STAGES = [
   ['', 'All stages'],
-  ['PAA_REVIEW', 'Awaiting PAA review'],
-  ['TMU_REVIEW', 'Awaiting TMU review'],
+  ['IN_REVIEW', 'Subproject under review'],
   ['RETURNED', 'Returned for correction'],
   ['PARTICIPANTS', 'Registering participants'],
   ['LIST_REVIEW', 'Participant list under review'],
-  ['LIST_PAA_REVIEW', 'Participant list awaiting PAA'],
-  ['LIST_TMU_REVIEW', 'Participant list awaiting TMU'],
+  ['CHANGE_REVIEW', 'Exit or replacement under review'],
   ['ATTENDANCE', 'In attendance'],
 ];
 
 const STATUS_WORDS = {
-  PAA_REVIEW: 'awaiting PAA', TMU_REVIEW: 'awaiting TMU', RETURNED: 'returned', APPROVED: 'approved',
+  IN_REVIEW: 'under review', PAA_REVIEW: 'awaiting PAA', TMU_REVIEW: 'awaiting TMU', RETURNED: 'returned', APPROVED: 'approved',
 };
 
 /** What a subproject is waiting for, in the words of its current step. */

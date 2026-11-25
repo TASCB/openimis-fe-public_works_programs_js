@@ -115,8 +115,8 @@ export default function PayrollPeriods({ request, openMuster }) {
     </Typography>
     <Notice error={error} notice={notice} />
     {!state.periods.length && <EmptyState icon={Payment} title="No muster rolls to pay yet">
-      Periods appear here as soon as a subproject has a muster roll, and become ready for payroll once PAA and TMU have
-      approved every muster roll of the region and month.
+      Periods appear here as soon as a subproject has a muster roll, and become ready for payroll once every muster roll of
+      the region and month is approved.
     </EmptyState>}
     {!!state.periods.length && <div style={{ overflowX: 'auto' }}>
       <Table size="small">

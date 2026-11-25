@@ -9,7 +9,7 @@ import {
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  Confirm, EventHistory, Fact, Notice, ReturnedNote, ReviewActions, Section, StatusChip, formatMoney,
+  Confirm, EventHistory, Fact, Notice, ReturnedNote, ReviewActions, Section, StatusChip, formatMoney, signatures,
   formatMonth, personName, plural, pwpMessage, useStyles,
 } from '../components/pwpUi';
 import { ROUTE_MUSTER_ROLLS, ROUTE_REF_SUBPROJECT } from '../constants';
@@ -24,6 +24,8 @@ const MUSTER = `query PwpMuster($id: UUID!) { pwpMuster(musterId: $id) }`;
 const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { executePwp(action: $action, data: $data) { result } }`;
 const ABSENT = 'ABSENT';
 const OPEN = ['DRAFT', 'RETURNED'];
+/** A replacement works from the day they join, a leaving member until the day before they leave. */
+const activeOn = (member, day) => !day || ((!member.joined_on || day >= member.joined_on) && (!member.exited_on || day < member.exited_on));
 const shortDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 
 /** The day a user lands on: the first one not completed, or the last one. */
@@ -74,7 +76,9 @@ function DailyAttendance({
     setError('');
   }, [muster, day]);
 
-  const households = muster.households;
+  // households with someone working on the chosen date; the others are shown but not recorded
+  const households = muster.households.filter((household) => household.members.some((member) => activeOn(member, workDate)));
+  const idle = muster.households.filter((household) => !households.includes(household));
   const recordedCount = households.filter((household) => choices[household.enrollment_id]?.choice).length;
   const presentCount = households.filter((household) => (choices[household.enrollment_id]?.choice || ABSENT) !== ABSENT).length;
   const set = (enrollmentId, change) => setChoices((old) => ({ ...old, [enrollmentId]: { ...old[enrollmentId], ...change } }));
@@ -115,7 +119,7 @@ function DailyAttendance({
     return next;
   });
 
-  if (!households.length) return <Typography color="textSecondary">The participant list has no active households.</Typography>;
+  if (!muster.households.length) return <Typography color="textSecondary">The participant list has no active households.</Typography>;
   return <>
     <DayChips muster={muster} selected={selected} onSelect={(number) => { setNotice(''); setSelected(number); }} />
     <Grid container spacing={2} alignItems="center">
@@ -148,7 +152,7 @@ function DailyAttendance({
               </TableCell>
               <TableCell>
                 <RadioGroup row value={entry.choice || ''} onChange={(event) => set(household.enrollment_id, { choice: event.target.value })}>
-                  {household.members.map((member) => {
+                  {household.members.filter((member) => activeOn(member, workDate)).map((member) => {
                     const full = member.days_month >= muster.maximum_monthly_days || member.days_total >= muster.maximum_total_days;
                     const mine = entry.choice === member.id;
                     return <FormControlLabel key={member.id} value={member.id} disabled={!editable || (full && !mine)}
@@ -167,6 +171,15 @@ function DailyAttendance({
               </TableCell>
             </TableRow>;
           })}
+          {idle.map((household) => <TableRow key={household.enrollment_id} style={{ opacity: 0.6 }}>
+            <TableCell>
+              <Typography variant="body2" style={{ fontWeight: 600 }}>{household.code}</Typography>
+              <Typography variant="caption" color="textSecondary">{household.place?.[0]}</Typography>
+            </TableCell>
+            <TableCell colSpan={2}>
+              <Typography variant="body2" color="textSecondary">No participant of this household works on this date.</Typography>
+            </TableCell>
+          </TableRow>)}
         </TableBody>
       </Table>
     </div>
@@ -259,18 +272,17 @@ function ReviewAndPayroll({
       <Typography variant="body2" gutterBottom>
         {remaining > 0
           ? `${plural(remaining, 'working day')} still to complete before the muster roll can be submitted.`
-          : 'Every working day is completed. Submit the muster roll for PAA and TMU review.'}
+          : 'Every working day is completed. Submit the muster roll for review.'}
       </Typography>
       {muster.permissions.capture && <Button variant="contained" color="primary" disabled={busy || remaining > 0}
         onClick={() => setConfirming(true)}>Submit for approval</Button>}
     </>}
-    {['PAA_REVIEW', 'TMU_REVIEW'].includes(muster.status) && <ReviewActions status={muster.status}
-      permissions={muster.permissions} what="muster roll" busy={busy}
-      onDecide={(stage, decision, comment) => act(`${stage}_muster`, { decision, comment },
-        decision === 'APPROVED' ? `Approved by ${stage.toUpperCase()}.` : 'The muster roll was returned for correction.')} />}
+    {muster.status === 'IN_REVIEW' && <ReviewActions review={muster.review} what="muster roll" busy={busy}
+      onDecide={(decision, comment) => act('review_muster', { decision, comment },
+        decision === 'APPROVED' ? `${muster.review.current.label} approved.` : 'The muster roll was returned for correction.')} />}
     {muster.status === 'APPROVED' && <>
       <Typography variant="body2" gutterBottom>
-        Approved by {muster.paa_approved_by} (PAA) and {muster.tmu_approved_by} (TMU). Attendance is locked.
+        Approved ({signatures(muster.review) || 'review complete'}). Attendance is locked.
       </Typography>
       <Paper variant="outlined" style={{ padding: 12, marginTop: 8 }}>
         {muster.payroll ? <>
@@ -290,8 +302,8 @@ function ReviewAndPayroll({
     </>}
     <Confirm open={confirming} title="Submit the muster roll for approval?" confirm="Submit for approval"
       busy={busy} onCancel={() => setConfirming(false)}
-      onConfirm={async () => { setConfirming(false); await act('submit_muster', {}, 'The muster roll was sent for PAA review.'); }}>
-      Attendance is locked while PAA and TMU review it.
+      onConfirm={async () => { setConfirming(false); await act('submit_muster', {}, 'The muster roll was sent for review.'); }}>
+      Attendance is locked while it is reviewed.
     </Confirm>
   </>;
 }

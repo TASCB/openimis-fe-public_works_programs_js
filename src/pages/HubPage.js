@@ -90,8 +90,7 @@ export default function HubPage() {
       <Grid item xs={12} md={6}>
         <Section title="Subprojects" subtitle={`${hub.subprojects.total.toLocaleString()} in your area`}>
           <StageList open={open} rows={[
-            ['Awaiting PAA review', hub.subprojects.paa_review, { page: 'subprojects', filter: 'PAA_REVIEW' }],
-            ['Awaiting TMU review', hub.subprojects.tmu_review, { page: 'subprojects', filter: 'TMU_REVIEW' }],
+            ['Under review', hub.subprojects.review, { page: 'subprojects', filter: 'IN_REVIEW' }],
             ['Returned for correction', hub.subprojects.returned, { page: 'subprojects', filter: 'RETURNED' }],
             ['Registering participants', hub.subprojects.participants, { page: 'subprojects', filter: 'PARTICIPANTS' }],
             ['Participant list under review', hub.subprojects.list_review, { page: 'subprojects', filter: 'LIST_REVIEW' }],
@@ -104,7 +103,7 @@ export default function HubPage() {
           <StageList open={open} rows={[
             ['Recording attendance', hub.muster_rolls.recording, { page: 'musterRolls', filter: 'DRAFT' }],
             ['Returned for correction', hub.muster_rolls.returned, { page: 'musterRolls', filter: 'RETURNED' }],
-            ['Under PAA or TMU review', hub.muster_rolls.review, { page: 'musterRolls', filter: 'REVIEW' }],
+            ['Under review', hub.muster_rolls.review, { page: 'musterRolls', filter: 'IN_REVIEW' }],
             ['Approved, payroll not generated', hub.muster_rolls.awaiting_payroll, { page: 'musterRolls', filter: 'AWAITING_PAYROLL' }],
             ['In a payroll', hub.muster_rolls.in_payroll, { page: 'musterRolls', filter: 'PAYROLL' }],
           ]} />

@@ -30,9 +30,7 @@ const STAGES = [
   ['', 'All statuses'],
   ['DRAFT', 'Recording attendance'],
   ['RETURNED', 'Returned for correction'],
-  ['PAA_REVIEW', 'Awaiting PAA review'],
-  ['TMU_REVIEW', 'Awaiting TMU review'],
-  ['REVIEW', 'Under PAA or TMU review'],
+  ['IN_REVIEW', 'Under review'],
   ['AWAITING_PAYROLL', 'Approved, payroll not generated'],
   ['PAYROLL', 'In a payroll'],
 ];

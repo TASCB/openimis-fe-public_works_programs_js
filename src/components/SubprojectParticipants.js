@@ -5,9 +5,10 @@ import {
   TextField, Typography,
 } from '@material-ui/core';
 import {
-  Confirm, Notice, ReturnedNote, ReviewActions, StatusChip, formatDate, personName, plural, pwpMessage,
+  Confirm, Notice, ReturnedNote, ReviewActions, StatusChip, formatDate, personName, plural, pwpMessage, signatures,
 } from './pwpUi';
 import { roleLabel } from './PwpHouseholdRegistration';
+import { ChangeDialog, MemberSpan, ParticipantChanges } from './ParticipantChanges';
 
 /*
  * Step 2 and 3 of a subproject: pick who works on it from the programme's registered households at its location
@@ -162,7 +163,7 @@ function Candidates({
 }
 
 /** The saved participants, read-only: during review and once approved. */
-export function ParticipantTable({ households }) {
+export function ParticipantTable({ households, onChange }) {
   if (!households?.length) return <Typography color="textSecondary">No participants registered.</Typography>;
   return <div style={{ overflowX: 'auto' }}>
     <Table size="small">
@@ -173,12 +174,18 @@ export function ParticipantTable({ households }) {
         {households.map((household) => <TableRow key={household.enrollment_id} style={{ verticalAlign: 'top' }}>
           <TableCell><Typography variant="body2" style={{ fontWeight: 600 }}>{household.code}</Typography></TableCell>
           <TableCell><Place place={household.place} /></TableCell>
-          <TableCell>{household.members.map((member) => <Typography key={member.id} variant="body2">
-            {personName(member)}
-            <Typography component="span" variant="caption" color="textSecondary">
-              {' '}{[genderLabel(member.gender), member.age == null ? null : `${member.age} yrs`].filter(Boolean).join(' · ')}
+          <TableCell>{household.members.map((member) => <div key={member.id}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '2px 0' }}>
+            <Typography variant="body2" style={member.exited_on ? { textDecoration: 'line-through', color: '#9e9e9e' } : undefined}>
+              {personName(member)}
+              <Typography component="span" variant="caption" color="textSecondary">
+                {' '}{[genderLabel(member.gender), member.age == null ? null : `${member.age} yrs`].filter(Boolean).join(' · ')}
+              </Typography>
             </Typography>
-          </Typography>)}</TableCell>
+            <MemberSpan member={member} />
+            {onChange && !member.exited_on && !member.change_pending && <Button size="small" color="primary"
+              onClick={() => onChange(member)}>Exit or replace</Button>}
+          </div>)}</TableCell>
         </TableRow>)}
       </TableBody>
     </Table>
@@ -193,6 +200,7 @@ export default function SubprojectParticipants({ request, spd, onChanged }) {
   const saved = useMemo(() => fromList(participantList), [participantList]);
   const [selection, setSelection] = useState(saved);
   const [confirming, setConfirming] = useState(false);
+  const [leaving, setLeaving] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -220,7 +228,7 @@ export default function SubprojectParticipants({ request, spd, onChanged }) {
 
   if (spd.status !== 'APPROVED') {
     return <Typography color="textSecondary">
-      Participants are registered once PAA and TMU have approved the subproject.
+      Participants are registered once the subproject is approved.
     </Typography>;
   }
 
@@ -254,24 +262,29 @@ export default function SubprojectParticipants({ request, spd, onChanged }) {
     {canEdit && <ReturnedNote event={returned} />}
     {canEdit && <Candidates request={request} spd={spd} selection={selection} onChange={setSelection} />}
     {!canEdit && <>
-      {['PAA_REVIEW', 'TMU_REVIEW'].includes(status) && <div style={{ marginBottom: 16 }}>
-        <ReviewActions status={status} permissions={spd.permissions} what="participant list" busy={busy}
-          onDecide={(stage, decision, comment) => act(`${stage}_participants`, { decision, comment },
-            decision === 'APPROVED' ? `Approved by ${stage.toUpperCase()}.` : 'The list was returned for correction.')} />
+      {status === 'IN_REVIEW' && <div style={{ marginBottom: 16 }}>
+        <ReviewActions review={participantList.review} what="participant list" busy={busy}
+          onDecide={(decision, comment) => act('review_participants', { decision, comment },
+            decision === 'APPROVED' ? `${participantList.review.current.label} approved.` : 'The list was returned for correction.')} />
       </div>}
       {status === 'APPROVED' && <Typography variant="body2" color="textSecondary" gutterBottom>
-        Approved by {participantList.paa_approved_by} (PAA) and {participantList.tmu_approved_by} (TMU). The list is
-        locked: only these members can be marked present on the muster rolls.
+        Approved ({signatures(participantList.review) || 'review complete'}). The list is
+        locked: only these members can be marked present on the muster rolls. When someone leaves, use Exit or replace.
       </Typography>}
       {editable && !spd.permissions.capture && <Typography variant="body2" color="textSecondary" gutterBottom>
         Waiting for a facilitator to register the participants.
       </Typography>}
-      <ParticipantTable households={participantList?.households} />
+      <ParticipantTable households={participantList?.households}
+        onChange={status === 'APPROVED' && spd.permissions.capture ? setLeaving : undefined} />
+      {status === 'APPROVED' && <ParticipantChanges request={request} changes={participantList.changes || []}
+        onDone={async (message) => { setNotice(message); await onChanged(); }} />}
     </>}
+    <ChangeDialog request={request} spd={spd} member={leaving} onClose={() => setLeaving(null)}
+      onDone={async (message) => { setLeaving(null); setNotice(message); await onChanged(); }} />
     <Confirm open={confirming} title={`Submit ${plural(members, 'participant')} for approval?`}
       confirm="Submit for approval" busy={busy} onCancel={() => setConfirming(false)}
-      onConfirm={async () => { setConfirming(false); await act('submit_participants', {}, 'The list was sent for PAA review.'); }}>
-      The list goes to PAA and then TMU review and cannot be changed while they review it.
+      onConfirm={async () => { setConfirming(false); await act('submit_participants', {}, 'The list was sent for review.'); }}>
+      The list goes to review and cannot be changed while it is reviewed.
     </Confirm>
   </>;
 }

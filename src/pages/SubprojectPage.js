@@ -13,6 +13,7 @@ import SubprojectParticipants from '../components/SubprojectParticipants';
 import CaptureSubprojectDialog from '../components/CaptureSubprojectDialog';
 import {
   Confirm, EventHistory, Fact, FlowStepper, Notice, ReturnedNote, ReviewActions, STATUS, Section, StatusChip, formatDate,
+  signatures,
   formatMoney, formatMonth, formatPeriod, plural, pwpMessage, useStyles,
 } from '../components/pwpUi';
 import { ROUTE_REF_MUSTER_ROLL, ROUTE_REF_SUBPROJECTS } from '../constants';
@@ -31,10 +32,10 @@ function captions(spd) {
   const list = spd.participant_list;
   const listStatus = list?.status;
   return [
-    spd.status === 'APPROVED' ? 'PAA and TMU approved' : STATUS[spd.status]?.label,
+    spd.status === 'APPROVED' ? 'Approved' : spd.review?.current ? `Awaiting ${spd.review.current.label}` : STATUS[spd.status]?.label,
     spd.step > 2 ? plural(spd.participants, 'participant') : listStatus === 'RETURNED' ? 'Returned for correction'
       : spd.step === 2 ? `${plural(spd.participants || 0, 'participant')} so far` : '',
-    spd.step > 3 ? 'Locked' : spd.step === 3 ? STATUS[listStatus]?.label : '',
+    spd.step > 3 ? 'Locked' : spd.step === 3 ? (list?.review?.current ? `Awaiting ${list.review.current.label}` : STATUS[listStatus]?.label) : '',
     spd.step === 4 ? plural(spd.muster_rolls.length, 'muster roll') : '',
   ];
 }
@@ -65,7 +66,7 @@ function Details({
     {returned && <>
       <ReturnedNote event={returned} />
       {spd.editable && <Button variant="contained" color="primary" style={{ marginBottom: 16 }} onClick={onEdit}>
-        Correct and send to PAA review
+        Correct and send to review
       </Button>}
     </>}
     <Grid container spacing={2}>
@@ -73,14 +74,13 @@ function Details({
       <Fact label="Budget">TZS {formatMoney(spd.budget)}</Fact>
       <Fact label="Captured">{spd.submitted_by} · {spd.capture_source === 'MOBILE' ? 'mobile' : 'web'}</Fact>
       <Fact label="Description" md={12}>{spd.description || '—'}</Fact>
-      <Fact label="PAA approval">{spd.paa_approved_by || '—'}</Fact>
-      <Fact label="TMU approval">{spd.tmu_approved_by || '—'}</Fact>
+      <Fact label="Approvals">{signatures(spd.review) || '—'}</Fact>
       <Fact label="Programme working PAAs">{spd.programme.paas.join('; ') || '—'}</Fact>
     </Grid>
     <div style={{ marginTop: 16 }}>
-      <ReviewActions status={spd.status} permissions={spd.permissions} what="subproject" busy={busy}
-        onDecide={(stage, decision, comment) => act(`${stage}_spd`, { decision, comment },
-          decision === 'APPROVED' ? `Approved by ${stage.toUpperCase()}.` : 'The subproject was returned for correction.')} />
+      {spd.status === 'IN_REVIEW' && <ReviewActions review={spd.review} what="subproject" busy={busy}
+        onDecide={(decision, comment) => act('review_spd', { decision, comment },
+          decision === 'APPROVED' ? `${spd.review.current.label} approved.` : 'The subproject was returned for correction.')} />}
     </div>
   </>;
 }
@@ -117,7 +117,7 @@ function MusterRolls({ request, spd, onChanged, openMuster }) {
 
   return <>
     {!listApproved && <Typography color="textSecondary" gutterBottom>
-      Muster rolls can be created once PAA and TMU have approved the participant list.
+      Muster rolls can be created once the participant list is approved.
     </Typography>}
     {canCreate && <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
       <TextField type="month" variant="outlined" margin="dense" label="Attendance month" value={period}
@@ -239,7 +239,7 @@ export default function SubprojectPage({ match }) {
         onClose={() => setEditing(false)}
         onCaptured={async () => {
           setEditing(false); setTab('details');
-          setNotice('The subproject was saved and sent to PAA review.');
+          setNotice('The subproject was saved and sent to review.');
           await load();
         }} />
       <Confirm open={deleting} title={`Delete ${spd.name}?`} confirm="Delete subproject" busy={busy}
