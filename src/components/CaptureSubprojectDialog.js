@@ -6,10 +6,11 @@ import {
 import { formatDate, plural, pwpMessage } from './pwpUi';
 
 const LOCATIONS = `query PwpSpdLocations($id: UUID!) { pwpSpdLocations(programmeId: $id) }`;
+const SECTORS = `query PwpSectors { pwpSectors }`;
 const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { executePwp(action: $action, data: $data) { result } }`;
 
 const EMPTY = {
-  name: '', sector: '', description: '', location_id: '', start_date: '', end_date: '', budget: '',
+  name: '', sector_id: '', description: '', location_id: '', start_date: '', end_date: '', budget: '',
 };
 
 function Field({
@@ -35,6 +36,7 @@ export default function CaptureSubprojectDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reference, setReference] = useState(null);
+  const [sectors, setSectors] = useState(null);
   const programme = programmes.find((item) => item.id === programmeId);
 
   useEffect(() => {
@@ -44,6 +46,14 @@ export default function CaptureSubprojectDialog({
     setError('');
     setReference(window.crypto.randomUUID());
   }, [open, initialProgramme, programmes]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let active = true;
+    request(SECTORS).then((data) => active && setSectors(data?.pwpSectors?.sectors || []))
+      .catch((failure) => active && setError(pwpMessage(failure.message)));
+    return () => { active = false; };
+  }, [open, request]);
 
   useEffect(() => {
     if (!open || !programmeId) { setPlaces({ loading: false, locations: [], paas: [], error: '' }); return undefined; }
@@ -56,7 +66,7 @@ export default function CaptureSubprojectDialog({
   }, [open, programmeId, request]);
 
   const set = (key) => (value) => setValues((old) => ({ ...old, [key]: value }));
-  const complete = programmeId && values.name.trim() && values.sector.trim() && values.location_id
+  const complete = programmeId && values.name.trim() && values.sector_id && values.location_id
     && values.start_date && values.end_date && values.budget !== '';
   const submit = async () => {
     setBusy(true); setError('');
@@ -95,7 +105,10 @@ export default function CaptureSubprojectDialog({
           </MenuItem>)}
         </Field>
         <Field label="Subproject name" value={values.name} onChange={set('name')} />
-        <Field label="Sector" value={values.sector} onChange={set('sector')} placeholder="e.g. Roads, Water, Forestry" />
+        <Field select label="Sector" value={values.sector_id} onChange={set('sector_id')} disabled={!sectors?.length}
+          helperText={sectors && !sectors.length ? 'No sectors yet: they are proposed and approved under Public Works → Sectors.' : ' '}>
+          {(sectors || []).map((sector) => <MenuItem key={sector.id} value={sector.id}>{sector.name}</MenuItem>)}
+        </Field>
         <Field md={12} multiline rows={2} label="Description" value={values.description} onChange={set('description')} />
         <Field md={4} type="date" label="Start date" value={values.start_date} onChange={set('start_date')}
           inputProps={{ min: programme?.start_date, max: programme?.end_date }} />

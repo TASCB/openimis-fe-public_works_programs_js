@@ -21,8 +21,9 @@ import { MODULE_NAME, ROUTE_REF_SUBPROJECT } from '../constants';
  * participants, participant list review, attendance. Opening one leads through those steps.
  */
 
-const SPDS = `query PwpSpds($programme: UUID, $search: String, $status: String, $first: Int, $offset: Int) {
-  pwpSpds(programmeId: $programme, search: $search, status: $status, first: $first, offset: $offset)
+const SPDS = `query PwpSpds($programme: UUID, $search: String, $status: String, $sector: UUID, $first: Int, $offset: Int) {
+  pwpSpds(programmeId: $programme, search: $search, status: $status, sectorId: $sector, first: $first, offset: $offset)
+  pwpSectors(includeInactive: true)
 }`;
 
 const STAGES = [
@@ -50,11 +51,11 @@ export function stageChip(spd) {
   return <StatusChip status="APPROVED" label={STEPS[3].short} />;
 }
 
-const ProgrammesContext = createContext([]);
+const ProgrammesContext = createContext({ programmes: [], sectors: [] });
 
 function SubprojectFilter({ filters, onChangeFilters }) {
   const classes = useStyles();
-  const programmes = useContext(ProgrammesContext);
+  const { programmes, sectors } = useContext(ProgrammesContext);
   const value = (id) => filters?.[id]?.value ?? '';
   const change = (id) => (event) => onChangeFilters([{ id, value: event.target.value, filter: event.target.value }]);
   const [searchText, setSearchText] = useState(value('search'));
@@ -64,7 +65,7 @@ function SubprojectFilter({ filters, onChangeFilters }) {
     return () => clearTimeout(timer);
   }, [searchText]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Grid container>
-    <Grid item xs={12} md={4} className={classes.item}>
+    <Grid item xs={12} md={3} className={classes.item}>
       <TextField fullWidth select label="Programme" value={value('programme')} onChange={change('programme')}
         InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
         <MenuItem value="">All programmes</MenuItem>
@@ -79,7 +80,16 @@ function SubprojectFilter({ filters, onChangeFilters }) {
         {STAGES.map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
       </TextField>
     </Grid>
-    <Grid item xs={12} md={5} className={classes.item}>
+    <Grid item xs={12} md={2} className={classes.item}>
+      <TextField fullWidth select label="Sector" value={value('sector')} onChange={change('sector')}
+        InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
+        <MenuItem value="">All sectors</MenuItem>
+        {sectors.map((sector) => <MenuItem key={sector.id} value={sector.id}>
+          {sector.name}{sector.is_active ? '' : ' (inactive)'}
+        </MenuItem>)}
+      </TextField>
+    </Grid>
+    <Grid item xs={12} md={4} className={classes.item}>
       <TextField fullWidth label="Search name, sector or village" value={searchText}
         onChange={(event) => setSearchText(event.target.value)}
         InputLabelProps={{ shrink: true }} />
@@ -93,7 +103,7 @@ export default function SubprojectsPage() {
   const modulesManager = useModulesManager();
   const history = useHistory();
   const [state, setState] = useState({
-    fetching: false, fetched: false, error: null, spds: [], total: 0, programmes: [], permissions: {},
+    fetching: false, fetched: false, error: null, spds: [], total: 0, programmes: [], permissions: {}, sectors: [],
   });
   const [capturing, setCapturing] = useState(false);
   const [programmeFilter, setProgrammeFilter] = useState('');
@@ -104,12 +114,14 @@ export default function SubprojectsPage() {
     setProgrammeFilter(value('programme') || '');
     setState((old) => ({ ...old, fetching: true, error: null }));
     request(SPDS, {
-      programme: value('programme'), status: value('status'), search: value('search'), first: pageSize, offset: page * pageSize,
+      programme: value('programme'), status: value('status'), sector: value('sector'), search: value('search'),
+      first: pageSize, offset: page * pageSize,
     }).then((data) => {
       const result = data?.pwpSpds || {};
       setState({
         fetching: false, fetched: true, error: null, spds: result.spds || [], total: result.total_count || 0,
         programmes: result.programmes || [], permissions: result.permissions || {},
+        sectors: data?.pwpSectors?.sectors || [],
       });
     }).catch((failure) => setState((old) => ({
       ...old, fetching: false, fetched: true, error: pwpMessage(failure.message), spds: [], total: 0,
@@ -118,7 +130,7 @@ export default function SubprojectsPage() {
 
   return <div className={classes.page}>
     <Helmet title="Subprojects" />
-    <ProgrammesContext.Provider value={state.programmes}>
+    <ProgrammesContext.Provider value={{ programmes: state.programmes, sectors: state.sectors }}>
     <Searcher
       module={MODULE_NAME}
       FilterPane={SubprojectFilter}

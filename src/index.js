@@ -16,6 +16,7 @@ import PwpSettingsPage from './pages/PwpSettingsPage';
 import ProgrammeLocationsPage from './pages/ProgrammeLocationsPage';
 import SubprojectsPage from './pages/SubprojectsPage';
 import SubprojectPage from './pages/SubprojectPage';
+import SectorsPage from './pages/SectorsPage';
 import CreateProjectPage from './pages/CreateProjectPage';
 import WorkAttendancesPage from './pages/WorkAttendancesPage';
 import WorkAttendancePage from './pages/WorkAttendancePage';
@@ -69,6 +70,7 @@ import {
   ROUTE_REF_SUBPROJECTS,
   ROUTE_SUBPROJECT,
   ROUTE_SUBPROJECTS,
+  ROUTE_SECTORS,
   ROUTE_REF_PROJECT_ACTIVITIES,
   ROUTE_REF_PROJECT_ACTIVITY,
   ROUTE_PROJECTS,
@@ -87,6 +89,7 @@ const DEFAULT_CONFIG = {
   'core.Router': [
     { path: 'publicWorksPrograms/workspace', component: PwpWorkspacePage },
     { path: ROUTE_SUBPROJECTS, component: SubprojectsPage },
+    { path: ROUTE_SECTORS, component: SectorsPage },
     { path: `${ROUTE_SUBPROJECT}/:spd_uuid`, component: SubprojectPage },
     { path: 'publicWorksPrograms/settings', component: PwpSettingsPage },
     { path: ROUTE_PROGRAMME_LOCATIONS, component: ProgrammeLocationsPage },
@@ -157,6 +160,13 @@ const DEFAULT_CONFIG = {
       route: '/publicWorksPrograms/settings',
       filter: (rights) => rights.includes(RIGHT_PWP_SETTINGS_MANAGE),
       id: 'publicWorksPrograms.settings',
+    },
+    {
+      text: 'Sectors',
+      icon: <Category />,
+      route: `/${ROUTE_SECTORS}`,
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      id: 'publicWorksPrograms.sectors',
     },
     {
       text: <FormattedMessage module={MODULE_NAME} id="menu.projects" />,

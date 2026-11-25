@@ -1,7 +1,7 @@
 /* eslint-disable camelcase */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Button, CircularProgress, Grid, Paper, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField,
+  Button, CircularProgress, Grid, MenuItem, Paper, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField,
   Typography,
 } from '@material-ui/core';
 import {
@@ -22,6 +22,7 @@ import { ROUTE_REF_SUBPROJECTS, ROUTE_WORKSPACE } from '../constants';
  */
 
 const SPD = `query PwpSpd($id: UUID!) { pwpSpd(spdId: $id) }`;
+const SECTORS = `query PwpSectors { pwpSectors }`;
 const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { executePwp(action: $action, data: $data) { result } }`;
 const TAB_FOR_STEP = { 1: 'details', 2: 'participants', 3: 'participants', 4: 'musters' };
 
@@ -42,8 +43,9 @@ function Details({ request, spd, onChanged }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [values, setValues] = useState({});
+  const [sectors, setSectors] = useState([]);
   useEffect(() => setValues({
-    name: spd.name, sector: spd.sector, description: spd.description, budget: spd.budget,
+    name: spd.name, sector_id: spd.sector_id, description: spd.description, budget: spd.budget,
     start_date: spd.start_date, end_date: spd.end_date,
   }), [spd]);
   const act = async (action, data, message) => {
@@ -59,6 +61,17 @@ function Details({ request, spd, onChanged }) {
     } finally { setBusy(false); }
   };
   const correcting = spd.status === 'RETURNED' && spd.permissions.capture;
+  useEffect(() => {
+    if (!correcting) return undefined;
+    let active = true;
+    request(SECTORS).then((data) => {
+      if (!active) return;
+      const list = data?.pwpSectors?.sectors || [];
+      // a sector deactivated since capture stays selectable for this subproject
+      setSectors(list.some((sector) => sector.id === spd.sector_id) ? list : [{ id: spd.sector_id, name: spd.sector }, ...list]);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [correcting, request, spd.sector_id, spd.sector]);
   const returned = spd.status === 'RETURNED'
     ? spd.events.find((event) => event.object === 'Subproject' && event.to_status === 'RETURNED') : null;
   const field = (key, label, props = {}) => <Grid item xs={12} md={props.md || 6}>
@@ -87,7 +100,9 @@ function Details({ request, spd, onChanged }) {
       <ReturnedNote event={returned} />
       <Grid container spacing={1}>
         {field('name', 'Subproject name')}
-        {field('sector', 'Sector')}
+        {field('sector_id', 'Sector', {
+          select: true, children: sectors.map((sector) => <MenuItem key={sector.id} value={sector.id}>{sector.name}</MenuItem>),
+        })}
         {field('description', 'Description', { md: 12, multiline: true, rows: 2 })}
         {field('start_date', 'Start date', { md: 4, type: 'date' })}
         {field('end_date', 'End date', { md: 4, type: 'date' })}

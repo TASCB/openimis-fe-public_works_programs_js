@@ -71,3 +71,4 @@ export const ROUTE_REF_SUBPROJECTS = 'publicWorksPrograms.route.subprojects';
 export const ROUTE_SUBPROJECT = 'publicWorksPrograms/subprojects/subproject';
 export const ROUTE_REF_SUBPROJECT = 'publicWorksPrograms.route.subproject';
 export const ROUTE_WORKSPACE = 'publicWorksPrograms/workspace';
+export const ROUTE_SECTORS = 'publicWorksPrograms/sectors';
