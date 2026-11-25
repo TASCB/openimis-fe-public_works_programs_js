@@ -7,7 +7,7 @@ import { ChevronRight, DoneAll } from '@material-ui/icons';
 import { Helmet, useHistory } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  EmptyState, Section, formatMonth, pwpMessage, useStyles,
+  EmptyState, Section, formatMonth, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
 import {
   ROUTE_MUSTER_ROLLS, ROUTE_PROGRAMME_LOCATIONS, ROUTE_SECTORS, ROUTE_SUBPROJECTS,
@@ -30,10 +30,11 @@ const PAGES = {
 };
 
 function StageList({ rows, open }) {
+  const t = useT();
   return <List dense disablePadding>
     {rows.map(([label, count, link]) => <ListItem key={label} button disabled={!count} onClick={() => open(link)}
       style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-      <ListItemText primary={label} />
+      <ListItemText primary={t(label)} />
       <ListItemSecondaryAction style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <Typography variant="subtitle1" style={{ fontWeight: 600, minWidth: 32, textAlign: 'right' }}>{count.toLocaleString()}</Typography>
       </ListItemSecondaryAction>
@@ -42,16 +43,18 @@ function StageList({ rows, open }) {
 }
 
 function Figure({ label, value }) {
+  const t = useT();
   return <Grid item xs={12} sm={4}>
     <Paper variant="outlined" style={{ padding: 16, height: '100%' }}>
       <Typography variant="h5" style={{ fontWeight: 600 }}>{value.toLocaleString()}</Typography>
-      <Typography variant="body2" color="textSecondary">{label}</Typography>
+      <Typography variant="body2" color="textSecondary">{t(label)}</Typography>
     </Paper>
   </Grid>;
 }
 
 export default function HubPage() {
   const classes = useStyles();
+  const t = useT();
   const request = usePwpRequest('PWP_HUB');
   const history = useHistory();
   const [hub, setHub] = useState(null);
@@ -62,24 +65,24 @@ export default function HubPage() {
   const open = (link) => history.push(PAGES[link.page](link.filter));
 
   return <div className={classes.page}>
-    <Helmet title="Public Works hub" />
-    <Section title="Public Works hub" subtitle="What needs your attention, and where the work stands in your area"
+    <Helmet title={t('Public Works hub')} />
+    <Section title={t('Public Works hub')} subtitle={t('What needs your attention, and where the work stands in your area')}
       actions={hub?.rights?.capture && <Grid item>
-        <Button variant="contained" color="primary" onClick={() => history.push(`/${ROUTE_SUBPROJECTS}`)}>Subprojects</Button>
+        <Button variant="contained" color="primary" onClick={() => history.push(`/${ROUTE_SUBPROJECTS}`)}>{t('Subprojects')}</Button>
       </Grid>}>
       {error && <Typography role="alert" color="error">{error}</Typography>}
       {!hub && !error && <CircularProgress size={24} />}
       {hub && <>
-        <Typography variant="subtitle1" gutterBottom>Your to-do</Typography>
-        {!hub.todo.length && <EmptyState icon={DoneAll} title="You are all caught up">
-          Nothing waits for you right now. Reviews, returned work and missing settings show here when they need you.
+        <Typography variant="subtitle1" gutterBottom>{t('Your to-do')}</Typography>
+        {!hub.todo.length && <EmptyState icon={DoneAll} title={t('You are all caught up')}>
+          {t('Nothing waits for you right now. Reviews, returned work and missing settings show here when they need you.')}
         </EmptyState>}
         {!!hub.todo.length && <Paper variant="outlined">
           <List disablePadding>
             {hub.todo.map((item) => <ListItem key={item.key} button onClick={() => open(item.link)}
               style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
               <Chip size="small" label={item.count.toLocaleString()} color="primary" style={{ marginRight: 12, minWidth: 36 }} />
-              <ListItemText primary={item.label} />
+              <ListItemText primary={t(item.label)} />
               <ChevronRight color="action" />
             </ListItem>)}
           </List>
@@ -88,7 +91,7 @@ export default function HubPage() {
     </Section>
     {hub && <Grid container spacing={0}>
       <Grid item xs={12} md={6}>
-        <Section title="Subprojects" subtitle={`${hub.subprojects.total.toLocaleString()} in your area`}>
+        <Section title={t('Subprojects')} subtitle={t('{count} in your area', { count: hub.subprojects.total.toLocaleString() })}>
           <StageList open={open} rows={[
             ['Under review', hub.subprojects.review, { page: 'subprojects', filter: 'IN_REVIEW' }],
             ['Returned for correction', hub.subprojects.returned, { page: 'subprojects', filter: 'RETURNED' }],
@@ -99,7 +102,7 @@ export default function HubPage() {
         </Section>
       </Grid>
       <Grid item xs={12} md={6}>
-        <Section title="Muster rolls" subtitle={`${hub.muster_rolls.total.toLocaleString()} in your area`}>
+        <Section title={t('Muster rolls')} subtitle={t('{count} in your area', { count: hub.muster_rolls.total.toLocaleString() })}>
           <StageList open={open} rows={[
             ['Recording attendance', hub.muster_rolls.recording, { page: 'musterRolls', filter: 'DRAFT' }],
             ['Returned for correction', hub.muster_rolls.returned, { page: 'musterRolls', filter: 'RETURNED' }],
@@ -110,7 +113,7 @@ export default function HubPage() {
         </Section>
       </Grid>
       <Grid item xs={12}>
-        <Section title={`This month · ${formatMonth(hub.this_month.year, hub.this_month.month)}`}>
+        <Section title={`${t('This month')} · ${formatMonth(hub.this_month.year, hub.this_month.month)}`}>
           <Grid container spacing={2}>
             <Figure label="Participants on approved lists" value={hub.this_month.participants} />
             <Figure label="Members who worked this month" value={hub.this_month.workers} />

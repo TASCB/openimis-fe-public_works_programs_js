@@ -12,7 +12,7 @@ import {
 import usePwpRequest from '../hooks/usePwpRequest';
 import CaptureSubprojectDialog from '../components/CaptureSubprojectDialog';
 import {
-  STEPS, StatusChip, formatPeriod, plural, pwpMessage, useStyles,
+  STEPS, StatusChip, formatPeriod, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
 import { MODULE_NAME, ROUTE_REF_SUBPROJECT } from '../constants';
 
@@ -36,26 +36,33 @@ const STAGES = [
   ['ATTENDANCE', 'In attendance'],
 ];
 
-const STATUS_WORDS = {
-  IN_REVIEW: 'under review', PAA_REVIEW: 'awaiting PAA', TMU_REVIEW: 'awaiting TMU', RETURNED: 'returned', APPROVED: 'approved',
+const SUBPROJECT_WORDS = {
+  IN_REVIEW: 'Subproject: under review', PAA_REVIEW: 'Subproject: awaiting PAA', TMU_REVIEW: 'Subproject: awaiting TMU',
+  RETURNED: 'Subproject: returned', APPROVED: 'Subproject: approved',
+};
+const LIST_WORDS = {
+  IN_REVIEW: 'Participant list: under review', PAA_REVIEW: 'Participant list: awaiting PAA',
+  TMU_REVIEW: 'Participant list: awaiting TMU', RETURNED: 'Participant list returned', APPROVED: 'Participant list: approved',
 };
 
 /** What a subproject is waiting for, in the words of its current step. */
-export function stageChip(spd) {
-  if (spd.step === 1) return <StatusChip status={spd.status} label={`Subproject: ${STATUS_WORDS[spd.status] || spd.status}`} />;
+export function StageChip({ spd }) {
+  const t = useT();
+  if (spd.step === 1) return <StatusChip status={spd.status} label={t(SUBPROJECT_WORDS[spd.status] || spd.status)} />;
   if (spd.step === 2) {
     return spd.participant_status === 'RETURNED'
-      ? <StatusChip status="RETURNED" label="Participant list returned" />
-      : <StatusChip status="DRAFT" label="Register participants" />;
+      ? <StatusChip status="RETURNED" label={t(LIST_WORDS.RETURNED)} />
+      : <StatusChip status="DRAFT" label={t('Register participants')} />;
   }
-  if (spd.step === 3) return <StatusChip status={spd.participant_status} label={`Participant list: ${STATUS_WORDS[spd.participant_status]}`} />;
-  return <StatusChip status="APPROVED" label={STEPS[3].short} />;
+  if (spd.step === 3) return <StatusChip status={spd.participant_status} label={t(LIST_WORDS[spd.participant_status] || spd.participant_status)} />;
+  return <StatusChip status="APPROVED" label={t(STEPS[3].short)} />;
 }
 
 const ProgrammesContext = createContext({ programmes: [], sectors: [] });
 
 function SubprojectFilter({ filters, onChangeFilters }) {
   const classes = useStyles();
+  const t = useT();
   const { programmes, sectors } = useContext(ProgrammesContext);
   const value = (id) => filters?.[id]?.value ?? '';
   const change = (id) => (event) => onChangeFilters([{ id, value: event.target.value, filter: event.target.value }]);
@@ -67,31 +74,31 @@ function SubprojectFilter({ filters, onChangeFilters }) {
   }, [searchText]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Grid container>
     <Grid item xs={12} md={3} className={classes.item}>
-      <TextField fullWidth select label="Programme" value={value('programme')} onChange={change('programme')}
+      <TextField fullWidth select label={t('Programme')} value={value('programme')} onChange={change('programme')}
         InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
-        <MenuItem value="">All programmes</MenuItem>
+        <MenuItem value="">{t('All programmes')}</MenuItem>
         {programmes.map((programme) => <MenuItem key={programme.id} value={programme.id}>
           {programme.code} · {programme.name}
         </MenuItem>)}
       </TextField>
     </Grid>
     <Grid item xs={12} md={3} className={classes.item}>
-      <TextField fullWidth select label="Stage" value={value('status')} onChange={change('status')}
+      <TextField fullWidth select label={t('Stage')} value={value('status')} onChange={change('status')}
         InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
-        {STAGES.map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
+        {STAGES.map(([key, label]) => <MenuItem key={key} value={key}>{t(label)}</MenuItem>)}
       </TextField>
     </Grid>
     <Grid item xs={12} md={2} className={classes.item}>
-      <TextField fullWidth select label="Sector" value={value('sector')} onChange={change('sector')}
+      <TextField fullWidth select label={t('Sector')} value={value('sector')} onChange={change('sector')}
         InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
-        <MenuItem value="">All sectors</MenuItem>
+        <MenuItem value="">{t('All sectors')}</MenuItem>
         {sectors.map((sector) => <MenuItem key={sector.id} value={sector.id}>
-          {sector.name}{sector.is_active ? '' : ' (inactive)'}
+          {sector.name}{sector.is_active ? '' : ` (${t('inactive')})`}
         </MenuItem>)}
       </TextField>
     </Grid>
     <Grid item xs={12} md={4} className={classes.item}>
-      <TextField fullWidth label="Search name, sector or village" value={searchText}
+      <TextField fullWidth label={t('Search name, sector or village')} value={searchText}
         onChange={(event) => setSearchText(event.target.value)}
         InputLabelProps={{ shrink: true }} />
     </Grid>
@@ -100,6 +107,7 @@ function SubprojectFilter({ filters, onChangeFilters }) {
 
 export default function SubprojectsPage() {
   const classes = useStyles();
+  const t = useT();
   const request = usePwpRequest('PWP_SUBPROJECTS');
   const modulesManager = useModulesManager();
   const history = useHistory();
@@ -132,7 +140,7 @@ export default function SubprojectsPage() {
   };
 
   return <div className={classes.page}>
-    <Helmet title="Subprojects" />
+    <Helmet title={t('Subprojects')} />
     <ProgrammesContext.Provider value={{ programmes: state.programmes, sectors: state.sectors }}>
     <Searcher
       module={MODULE_NAME}
@@ -145,7 +153,7 @@ export default function SubprojectsPage() {
       fetchingItems={state.fetching}
       fetchedItems={state.fetched}
       errorItems={state.error}
-      tableTitle={plural(state.total, 'subproject')}
+      tableTitle={t('{count, plural, one {# subproject} other {# subprojects}}', { count: state.total })}
       headers={() => ['subprojects.name', 'subprojects.programme', 'subprojects.location', 'subprojects.period',
         'subprojects.stage', 'subprojects.participants', 'subprojects.musters', 'emptyLabel']}
       itemFormatters={() => [
@@ -159,10 +167,10 @@ export default function SubprojectsPage() {
           <Typography variant="caption" color="textSecondary">{spd.place.slice(1, 3).join(', ')}</Typography>
         </>,
         (spd) => formatPeriod(spd.start_date, spd.end_date),
-        (spd) => stageChip(spd),
+        (spd) => <StageChip spd={spd} />,
         (spd) => (spd.participant_status ? (spd.participants ?? 0).toLocaleString() : '—'),
         (spd) => (spd.musters ? spd.musters.toLocaleString() : '—'),
-        (spd) => <Tooltip title="Open subproject"><IconButton onClick={() => open(spd.id)}><OpenInNew /></IconButton></Tooltip>,
+        (spd) => <Tooltip title={t('Open subproject')}><IconButton onClick={() => open(spd.id)}><OpenInNew /></IconButton></Tooltip>,
       ]}
       rowsPerPageOptions={[10, 25, 50, 100]}
       defaultPageSize={25}
@@ -171,7 +179,7 @@ export default function SubprojectsPage() {
       enableActionButtons
       searcherActionsPosition="header-right"
       searcherActions={[{
-        label: 'Capture subproject', icon: <Add />, authorized: !!state.permissions.capture,
+        label: t('Capture subproject'), icon: <Add />, authorized: !!state.permissions.capture,
         onClick: () => setCapturing(true),
       }]}
     />

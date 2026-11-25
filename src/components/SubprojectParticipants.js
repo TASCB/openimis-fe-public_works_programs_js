@@ -5,7 +5,7 @@ import {
   TextField, Typography,
 } from '@material-ui/core';
 import {
-  Confirm, Notice, ReturnedNote, ReviewActions, StatusChip, formatDate, personName, plural, pwpMessage, signatures,
+  Confirm, Notice, ReturnedNote, ReviewActions, StatusChip, formatDate, personName, pwpMessage, signatures, useT,
 } from './pwpUi';
 import { roleLabel } from './PwpHouseholdRegistration';
 import { ChangeDialog, MemberSpan, ParticipantChanges } from './ParticipantChanges';
@@ -21,7 +21,7 @@ const CANDIDATES = `query PwpSpdCandidates($id: UUID!, $search: String, $first: 
 }`;
 const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { executePwp(action: $action, data: $data) { result } }`;
 const PAGE_SIZES = [10, 25, 50, 100];
-const genderLabel = (gender) => ({ F: 'Female', M: 'Male' }[gender] || '');
+const GENDER = { F: 'Female', M: 'Male' };
 
 /** The saved list as {enrollment id: Set of member ids}. */
 const fromList = (participantList) => new Map((participantList?.households || []).map(
@@ -33,12 +33,23 @@ const sameSelection = (a, b) => a.size === b.size && [...a].every(([key, members
   return other && other.size === members.size && [...members].every((id) => other.has(id));
 });
 
-function whyNot(member) {
-  if (member.busy) return `Works on ${member.busy}`;
-  if (member.disabled) return 'Recorded disability';
-  if (member.age == null) return 'No date of birth';
-  if (!member.able) return `Aged ${member.age} at start`;
+/** Why a member cannot be ticked, or null. */
+function whyNot(member, t) {
+  if (member.busy) return t('Works on {name}', { name: member.busy });
+  if (member.disabled) return t('Recorded disability');
+  if (member.age == null) return t('No date of birth');
+  if (!member.able) return t('Aged {age} at start', { age: member.age });
   return null;
+}
+
+/** "Female · 34 yrs · Son" */
+export function useMemberFacts() {
+  const t = useT();
+  return (member, withRole = true) => [
+    GENDER[member.gender] ? t(GENDER[member.gender]) : null,
+    member.age == null ? null : t('{age} yrs', { age: member.age }),
+    withRole && member.role ? t(roleLabel(member.role)) : null,
+  ].filter(Boolean).join(' · ');
 }
 
 function Place({ place }) {
@@ -53,6 +64,8 @@ function Place({ place }) {
 function Candidates({
   request, spd, selection, onChange,
 }) {
+  const t = useT();
+  const facts = useMemberFacts();
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -85,7 +98,7 @@ function Candidates({
     });
   }, [request, spd.id, search, page, pageSize]);
 
-  const workable = (household) => household.members.filter((member) => !whyNot(member));
+  const workable = (household) => household.members.filter((member) => !whyNot(member, t));
   const setHousehold = (household, memberIds) => {
     const next = new Map(selection);
     if (memberIds.size) next.set(household.enrollment_id, memberIds); else next.delete(household.enrollment_id);
@@ -98,14 +111,15 @@ function Candidates({
   };
 
   return <>
-    <TextField label="Search household code or member name" value={searchText} style={{ minWidth: 360 }}
+    <TextField label={t('Search household code or member name')} value={searchText} style={{ minWidth: 360 }}
       onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />
     {list.error && <Typography role="alert" color="error" style={{ marginTop: 8 }}>{list.error}</Typography>}
     <div style={{ overflowX: 'auto', marginTop: 16 }}>
       <Table size="small">
         <TableHead><TableRow>
           <TableCell padding="checkbox" />
-          <TableCell>Household</TableCell><TableCell>Village</TableCell><TableCell>Members (tick who works)</TableCell>
+          <TableCell>{t('Household')}</TableCell><TableCell>{t('Village')}</TableCell>
+          <TableCell>{t('Members (tick who works)')}</TableCell>
         </TableRow></TableHead>
         <TableBody>
           {list.loading && !list.rows.length && <TableRow><TableCell colSpan={4} align="center">
@@ -113,8 +127,8 @@ function Candidates({
           </TableCell></TableRow>}
           {!list.loading && !list.rows.length && <TableRow><TableCell colSpan={4} align="center">
             <Typography color="textSecondary">
-              {search ? 'No household matches this search.'
-                : 'The programme has no active registered households at this location.'}
+              {search ? t('No household matches this search.')
+                : t('The programme has no active registered households at this location.')}
             </Typography>
           </TableCell></TableRow>}
           {list.rows.map((household) => {
@@ -126,26 +140,27 @@ function Candidates({
               <TableCell padding="checkbox">
                 <Checkbox color="primary" disabled={!able.length} checked={!!able.length && ticked === able.length}
                   indeterminate={ticked > 0 && ticked < able.length}
-                  inputProps={{ 'aria-label': `Select every eligible member of household ${household.code}` }}
+                  inputProps={{ 'aria-label': t('Select every eligible member of household {code}', { code: household.code }) }}
                   onChange={(event) => setHousehold(household,
                     new Set(event.target.checked ? able.map((member) => member.id) : []))} />
               </TableCell>
               <TableCell>
                 <Typography variant="body2" style={{ fontWeight: 600 }}>{household.code}</Typography>
-                {household.head && <Typography variant="caption" color="textSecondary">Head: {household.head}</Typography>}
+                {household.head && <Typography variant="caption" color="textSecondary">
+                  {t('Head: {name}', { name: household.head })}
+                </Typography>}
               </TableCell>
               <TableCell><Place place={household.place} /></TableCell>
               <TableCell>
                 {household.members.map((member) => {
-                  const reason = whyNot(member);
+                  const reason = whyNot(member, t);
                   return <div key={member.id} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <Checkbox size="small" color="primary" style={{ padding: 4 }} disabled={!!reason}
-                      checked={chosen.has(member.id)} inputProps={{ 'aria-label': `Select ${personName(member)}` }}
+                      checked={chosen.has(member.id)} inputProps={{ 'aria-label': t('Select {name}', { name: personName(member) }) }}
                       onChange={(event) => toggleMember(household, member, event.target.checked)} />
                     <Typography variant="body2" color={reason ? 'textSecondary' : 'textPrimary'}>{personName(member)}</Typography>
                     <Typography variant="caption" color="textSecondary">
-                      {[genderLabel(member.gender), member.age == null ? null : `${member.age} yrs`, roleLabel(member.role)]
-                        .filter(Boolean).join(' · ')}
+                      {facts(member)}
                     </Typography>
                     {reason && <Chip size="small" variant="outlined" label={reason} />}
                   </div>;
@@ -164,11 +179,13 @@ function Candidates({
 
 /** The saved participants, read-only: during review and once approved. */
 export function ParticipantTable({ households, onChange }) {
-  if (!households?.length) return <Typography color="textSecondary">No participants registered.</Typography>;
+  const t = useT();
+  const facts = useMemberFacts();
+  if (!households?.length) return <Typography color="textSecondary">{t('No participants registered.')}</Typography>;
   return <div style={{ overflowX: 'auto' }}>
     <Table size="small">
       <TableHead><TableRow>
-        <TableCell>Household</TableCell><TableCell>Village</TableCell><TableCell>Participants</TableCell>
+        <TableCell>{t('Household')}</TableCell><TableCell>{t('Village')}</TableCell><TableCell>{t('Participants')}</TableCell>
       </TableRow></TableHead>
       <TableBody>
         {households.map((household) => <TableRow key={household.enrollment_id} style={{ verticalAlign: 'top' }}>
@@ -179,12 +196,12 @@ export function ParticipantTable({ households, onChange }) {
             <Typography variant="body2" style={member.exited_on ? { textDecoration: 'line-through', color: '#9e9e9e' } : undefined}>
               {personName(member)}
               <Typography component="span" variant="caption" color="textSecondary">
-                {' '}{[genderLabel(member.gender), member.age == null ? null : `${member.age} yrs`].filter(Boolean).join(' · ')}
+                {' '}{facts(member, false)}
               </Typography>
             </Typography>
             <MemberSpan member={member} />
             {onChange && !member.exited_on && !member.change_pending && <Button size="small" color="primary"
-              onClick={() => onChange(member)}>Exit or replace</Button>}
+              onClick={() => onChange(member)}>{t('Exit or replace')}</Button>}
           </div>)}</TableCell>
         </TableRow>)}
       </TableBody>
@@ -193,6 +210,7 @@ export function ParticipantTable({ households, onChange }) {
 }
 
 export default function SubprojectParticipants({ request, spd, onChanged }) {
+  const t = useT();
   const participantList = spd.participant_list;
   const status = participantList?.status || null;
   const editable = spd.status === 'APPROVED' && (!status || ['DRAFT', 'RETURNED'].includes(status));
@@ -224,38 +242,39 @@ export default function SubprojectParticipants({ request, spd, onChanged }) {
   };
   const save = () => act('save_participants', {
     selections: [...selection].map(([enrollment_id, ids]) => ({ enrollment_id, member_ids: [...ids] })),
-  }, `The list was saved with ${plural(members, 'participant')}.`);
+  }, t('The list was saved with {count, plural, one {# participant} other {# participants}}.', { count: members }));
 
   if (spd.status !== 'APPROVED') {
     return <Typography color="textSecondary">
-      Participants are registered once the subproject is approved.
+      {t('Participants are registered once the subproject is approved.')}
     </Typography>;
   }
 
   return <>
     <Typography variant="body2" color="textSecondary" gutterBottom>
-      Households come from {spd.programme.code} · {spd.programme.name}: its {plural(spd.available_households, 'active registered household')} at
-      {' '}{spd.place.slice(0, 2).join(', ')}. Tick the members who will work on this subproject: they must be aged 18–65
-      on {formatDate(spd.start_date)} with no recorded disability, and not work on another subproject at the same time.
+      {t('Households come from {programme}: its {count, plural, one {# active registered household} other {# active registered households}} at {place}. Tick the members who will work on this subproject: they must be aged 18–65 on {start} with no recorded disability, and not work on another subproject at the same time.', {
+        programme: `${spd.programme.code} · ${spd.programme.name}`, count: spd.available_households,
+        place: spd.place.slice(0, 2).join(', '), start: formatDate(spd.start_date),
+      })}
     </Typography>
     <Paper variant="outlined" style={{
       display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12,
       padding: '8px 16px', margin: '16px 0', background: 'rgba(0,0,0,0.02)',
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <StatusChip status={status || 'NONE'} label={status ? undefined : 'Not started'} />
+        <StatusChip status={status || 'NONE'} />
         <Typography variant="body2" role="status">
-          <strong>{plural(members, 'participant')}</strong> from {plural(selection.size, 'household')}
-          {canEdit && dirty && <span style={{ color: '#f57c00' }}> · unsaved changes</span>}
+          {t('{participants, plural, one {# participant} other {# participants}} from {households, plural, one {# household} other {# households}}', { participants: members, households: selection.size })}
+          {canEdit && dirty && <span style={{ color: '#f57c00' }}> · {t('unsaved changes')}</span>}
         </Typography>
       </div>
       {canEdit && <div style={{ display: 'flex', gap: 8 }}>
-        {dirty && <Button disabled={busy} onClick={() => setSelection(saved)}>Undo changes</Button>}
+        {dirty && <Button disabled={busy} onClick={() => setSelection(saved)}>{t('Undo changes')}</Button>}
         <Button variant={dirty ? 'contained' : 'outlined'} color="primary" disabled={busy || !dirty} onClick={save}>
-          Save list
+          {t('Save list')}
         </Button>
         <Button variant={dirty ? 'outlined' : 'contained'} color="primary" disabled={busy || dirty || !members}
-          onClick={() => setConfirming(true)}>Submit for approval</Button>
+          onClick={() => setConfirming(true)}>{t('Submit for approval')}</Button>
       </div>}
     </Paper>
     <Notice error={error} notice={notice} />
@@ -263,16 +282,16 @@ export default function SubprojectParticipants({ request, spd, onChanged }) {
     {canEdit && <Candidates request={request} spd={spd} selection={selection} onChange={setSelection} />}
     {!canEdit && <>
       {status === 'IN_REVIEW' && <div style={{ marginBottom: 16 }}>
-        <ReviewActions review={participantList.review} what="participant list" busy={busy}
+        <ReviewActions review={participantList.review} what={t('participant list')} busy={busy}
           onDecide={(decision, comment) => act('review_participants', { decision, comment },
-            decision === 'APPROVED' ? `${participantList.review.current.label} approved.` : 'The list was returned for correction.')} />
+            decision === 'APPROVED' ? t('{step} approved.', { step: participantList.review.current.label })
+              : t('The list was returned for correction.'))} />
       </div>}
       {status === 'APPROVED' && <Typography variant="body2" color="textSecondary" gutterBottom>
-        Approved ({signatures(participantList.review) || 'review complete'}). The list is
-        locked: only these members can be marked present on the muster rolls. When someone leaves, use Exit or replace.
+        {t('Approved ({signatures}). The list is locked: only these members can be marked present on the muster rolls. When someone leaves, use Exit or replace.', { signatures: signatures(participantList.review) || t('review complete') })}
       </Typography>}
       {editable && !spd.permissions.capture && <Typography variant="body2" color="textSecondary" gutterBottom>
-        Waiting for a facilitator to register the participants.
+        {t('Waiting for a facilitator to register the participants.')}
       </Typography>}
       <ParticipantTable households={participantList?.households}
         onChange={status === 'APPROVED' && spd.permissions.capture ? setLeaving : undefined} />
@@ -281,10 +300,10 @@ export default function SubprojectParticipants({ request, spd, onChanged }) {
     </>}
     <ChangeDialog request={request} spd={spd} member={leaving} onClose={() => setLeaving(null)}
       onDone={async (message) => { setLeaving(null); setNotice(message); await onChanged(); }} />
-    <Confirm open={confirming} title={`Submit ${plural(members, 'participant')} for approval?`}
-      confirm="Submit for approval" busy={busy} onCancel={() => setConfirming(false)}
-      onConfirm={async () => { setConfirming(false); await act('submit_participants', {}, 'The list was sent for review.'); }}>
-      The list goes to review and cannot be changed while it is reviewed.
+    <Confirm open={confirming} title={t('Submit {count, plural, one {# participant} other {# participants}} for approval?', { count: members })}
+      confirm={t('Submit for approval')} busy={busy} onCancel={() => setConfirming(false)}
+      onConfirm={async () => { setConfirming(false); await act('submit_participants', {}, t('The list was sent for review.')); }}>
+      {t('The list goes to review and cannot be changed while it is reviewed.')}
     </Confirm>
   </>;
 }

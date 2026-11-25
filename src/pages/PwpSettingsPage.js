@@ -11,8 +11,8 @@ import { Alert } from '@material-ui/lab';
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatMoney, formatMonth, plural, pwpMessage,
-  useSelection, useStyles,
+  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatMoney, formatMonth, pwpMessage,
+  useSelection, useStyles, useT,
 } from '../components/pwpUi';
 
 /*
@@ -27,14 +27,28 @@ const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { 
 const KINDS = {
   wage: {
     action: 'update_wage_settings',
-    title: 'wage rate',
+    texts: {
+      added: '{code}: wage rate added.',
+      saved: '{code}: wage rate saved.',
+      many: 'The wage rate was set for {count, plural, one {# programme} other {# programmes}}.',
+      add: 'Add the wage rate: {programme}',
+      edit: 'Edit the wage rate: {programme}',
+      setMany: 'Set the wage rate for {count, plural, one {# programme} other {# programmes}}',
+    },
     fields: [['daily_wage', 'Daily wage (TZS)', { min: 0.01, step: '0.01' }],
       ['effective_from', 'From the month of', {}, 'month']],
     empty: { daily_wage: '', effective_from: new Date().toISOString().slice(0, 7) },
   },
   working_days: {
     action: 'update_working_day_settings',
-    title: 'working-day limits',
+    texts: {
+      added: '{code}: working-day limits added.',
+      saved: '{code}: working-day limits saved.',
+      many: 'The working-day limits were set for {count, plural, one {# programme} other {# programmes}}.',
+      add: 'Add the working-day limits: {programme}',
+      edit: 'Edit the working-day limits: {programme}',
+      setMany: 'Set the working-day limits for {count, plural, one {# programme} other {# programmes}}',
+    },
     fields: [
       ['maximum_monthly_days', 'Days per member a month', { min: 1, max: 31 }],
       ['maximum_total_days', 'Days per member in all', { min: 1 }],
@@ -47,6 +61,7 @@ const KINDS = {
 function SettingDialog({
   request, editing, onClose, onSaved,
 }) {
+  const t = useT();
   const kind = editing && KINDS[editing.kind];
   const [values, setValues] = useState({});
   const [busy, setBusy] = useState(false);
@@ -78,26 +93,27 @@ function SettingDialog({
     setBusy(false);
     if (failed.length === programmes.length) { setError(failed.join(' · ')); return; }
     const saved = programmes.length - failed.length;
-    onSaved(single ? `${single.code}: ${kind.title} ${adding ? 'added' : 'saved'}.`
-      : `The ${kind.title} were set for ${plural(saved, 'programme')}.${failed.length ? ` Not set: ${failed.join(' · ')}` : ''}`);
+    onSaved(single ? t(adding ? kind.texts.added : kind.texts.saved, { code: single.code })
+      : `${t(kind.texts.many, { count: saved })}${failed.length ? ` ${t('Not set:')} ${failed.join(' · ')}` : ''}`);
   };
   return <Dialog open onClose={onClose} fullWidth maxWidth="sm">
     <DialogTitle>
-      {single ? `${adding ? 'Add' : 'Edit'} the ${kind.title}: ${single.code} · ${single.name}`
-        : `Set the ${kind.title} for ${plural(programmes.length, 'programme')}`}
+      {single ? t(adding ? kind.texts.add : kind.texts.edit, { programme: `${single.code} · ${single.name}` })
+        : t(kind.texts.setMany, { count: programmes.length })}
     </DialogTitle>
     <DialogContent>
       <DialogContentText component="div">
         {editing.kind === 'wage'
-          ? 'Muster rolls for this month and later take the new rate; earlier months keep theirs, and muster rolls already created keep the rate they took.'
-          : `New muster rolls of ${single ? "this programme's" : "these programmes'"} subprojects take this value. Muster rolls already created keep theirs.`}
+          ? t('Muster rolls for this month and later take the new rate; earlier months keep theirs, and muster rolls already created keep the rate they took.')
+          : t(single ? "New muster rolls of this programme's subprojects take this value. Muster rolls already created keep theirs."
+            : "New muster rolls of these programmes' subprojects take this value. Muster rolls already created keep theirs.")}
         {!single && <Typography variant="body2" style={{ marginTop: 8 }}>
           {programmes.map((programme) => programme.code).join(', ')}
         </Typography>}
       </DialogContentText>
       <Grid container spacing={1}>
         {kind.fields.map(([key, label, inputProps, type]) => <Grid item xs={12} md={kind.fields.length > 1 ? 6 : 12} key={key}>
-          <TextField fullWidth type={type || 'number'} variant="outlined" margin="dense" label={label} value={values[key] ?? ''}
+          <TextField fullWidth type={type || 'number'} variant="outlined" margin="dense" label={t(label)} value={values[key] ?? ''}
             InputLabelProps={{ shrink: true }} inputProps={inputProps}
             onChange={(event) => setValues({ ...values, [key]: event.target.value })} />
         </Grid>)}
@@ -105,10 +121,11 @@ function SettingDialog({
       {error && <Typography role="alert" color="error">{error}</Typography>}
     </DialogContent>
     <DialogActions>
-      <Button onClick={onClose}>Cancel</Button>
+      <Button onClick={onClose}>{t('Cancel')}</Button>
       <Button color="primary" variant="contained" onClick={save}
         disabled={busy || kind.fields.some(([key]) => values[key] === '' || values[key] == null)}>
-        {busy ? 'Saving…' : single ? (adding ? 'Add' : 'Save') : `Set for ${plural(programmes.length, 'programme')}`}
+        {busy ? t('Saving…') : single ? t(adding ? 'Add' : 'Save')
+          : t('Set for {count, plural, one {# programme} other {# programmes}}', { count: programmes.length })}
       </Button>
     </DialogActions>
   </Dialog>;
@@ -118,6 +135,7 @@ function SettingDialog({
 function RatesDialog({
   request, programme, onClose, onChanged,
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!programme) return null;
@@ -129,26 +147,27 @@ function RatesDialog({
     } catch (failure) { setError(pwpMessage(failure.message)); } finally { setBusy(false); }
   };
   return <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-    <DialogTitle>Wage rates: {programme.code} · {programme.name}</DialogTitle>
+    <DialogTitle>{t('Wage rates')}: {programme.code} · {programme.name}</DialogTitle>
     <DialogContent>
       {!programme.wage_rates.length && <Typography color="textSecondary">
-        One rate so far: TZS {formatMoney(programme.wage?.daily_wage)} a day, for every month. Adding a rate from a month
-        keeps it for the months before.
+        {t('One rate so far: TZS {amount} a day, for every month. Adding a rate from a month keeps it for the months before.', { amount: formatMoney(programme.wage?.daily_wage) })}
       </Typography>}
       {!!programme.wage_rates.length && <Table size="small">
-        <TableHead><TableRow><TableCell>From</TableCell><TableCell align="right">Daily wage (TZS)</TableCell><TableCell /></TableRow></TableHead>
+        <TableHead><TableRow>
+          <TableCell>{t('From')}</TableCell><TableCell align="right">{t('Daily wage (TZS)')}</TableCell><TableCell />
+        </TableRow></TableHead>
         <TableBody>
           {programme.wage_rates.map((rate) => <TableRow key={rate.id}>
             <TableCell>{formatMonth(Number(rate.effective_from.slice(0, 4)), Number(rate.effective_from.slice(5, 7)))}</TableCell>
             <TableCell align="right">{formatMoney(rate.daily_wage)}</TableCell>
-            <TableCell align="right">{rate.started ? <Typography variant="caption" color="textSecondary">In history</Typography>
-              : <Button size="small" disabled={busy} onClick={() => remove(rate)}>Remove</Button>}</TableCell>
+            <TableCell align="right">{rate.started ? <Typography variant="caption" color="textSecondary">{t('In history')}</Typography>
+              : <Button size="small" disabled={busy} onClick={() => remove(rate)}>{t('Remove')}</Button>}</TableCell>
           </TableRow>)}
         </TableBody>
       </Table>}
       {error && <Typography role="alert" color="error">{error}</Typography>}
     </DialogContent>
-    <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    <DialogActions><Button onClick={onClose}>{t('Close')}</Button></DialogActions>
   </Dialog>;
 }
 
@@ -156,6 +175,7 @@ function RatesDialog({
 function MonthsDialog({
   request, programme, onClose, onChanged,
 }) {
+  const t = useT();
   const months = programme?.months || [];
   const next = months.reduce((most, month) => Math.max(most, month.number), 0) + 1;
   const [adding, setAdding] = useState({ number: '', period: '' });
@@ -172,78 +192,78 @@ function MonthsDialog({
   };
   const label = (period) => formatMonth(Number(period.slice(0, 4)), Number(period.slice(5, 7)));
   return <Dialog open onClose={onClose} fullWidth maxWidth="md">
-    <DialogTitle>Programme months: {programme.code} · {programme.name}</DialogTitle>
+    <DialogTitle>{t('Programme months')}: {programme.code} · {programme.name}</DialogTitle>
     <DialogContent>
       <DialogContentText>
-        Once a programme has months, its muster rolls are for one of its active months and show their number, such as
-        “Month 3 · March 2027”. A month with muster rolls can be deactivated but not deleted.
+        {t('Once a programme has months, its muster rolls are for one of its active months and show their number, such as “Month 3 · March 2027”. A month with muster rolls can be deactivated but not deleted.')}
       </DialogContentText>
-      {!months.length && <EmptyState icon={Event} title="No programme months yet"
+      {!months.length && <EmptyState icon={Event} title={t('No programme months yet')}
         action={<Button variant="contained" color="primary" disabled={busy}
           onClick={() => act('generate_programme_months', { programme_id: programme.id })}>
-          Generate from the programme&apos;s dates
+          {t("Generate from the programme's dates")}
         </Button>}>
-        Generate a month for each calendar month from {formatDate(programme.start_date)} to {formatDate(programme.end_date)},
-        or add them one by one below. Until then, muster rolls can be created for any month of a subproject&apos;s dates.
+        {t("Generate a month for each calendar month from {start} to {end}, or add them one by one below. Until then, muster rolls can be created for any month of a subproject's dates.", { start: formatDate(programme.start_date), end: formatDate(programme.end_date) })}
       </EmptyState>}
       {!!months.length && <Table size="small">
         <TableHead><TableRow>
-          <TableCell>Month</TableCell><TableCell>Calendar month</TableCell><TableCell align="right">Muster rolls</TableCell>
-          <TableCell>Status</TableCell><TableCell />
+          <TableCell>{t('Month')}</TableCell><TableCell>{t('Calendar month')}</TableCell>
+          <TableCell align="right">{t('Muster rolls')}</TableCell><TableCell>{t('Status')}</TableCell><TableCell />
         </TableRow></TableHead>
         <TableBody>
           {months.map((month) => <TableRow key={month.id} style={{ opacity: month.is_active ? 1 : 0.6 }}>
-            <TableCell>Month {month.number}</TableCell>
+            <TableCell>{t('Month {number}', { number: month.number })}</TableCell>
             <TableCell>{label(month.period)}</TableCell>
             <TableCell align="right">{month.muster_rolls}</TableCell>
-            <TableCell><StatusChip status={month.is_active ? 'APPROVED' : 'DRAFT'} label={month.is_active ? 'Active' : 'Inactive'} /></TableCell>
+            <TableCell><StatusChip status={month.is_active ? 'APPROVED' : 'DRAFT'} label={t(month.is_active ? 'Active' : 'Inactive')} /></TableCell>
             <TableCell align="right">
               <Button size="small" color="primary" disabled={busy} onClick={() => act('save_programme_month', {
                 programme_id: programme.id, id: month.id, number: month.number, period: month.period, is_active: !month.is_active,
-              })}>{month.is_active ? 'Deactivate' : 'Activate'}</Button>
+              })}>{t(month.is_active ? 'Deactivate' : 'Activate')}</Button>
               {!month.muster_rolls && <Button size="small" disabled={busy}
-                onClick={() => act('delete_programme_month', { id: month.id })}>Delete</Button>}
+                onClick={() => act('delete_programme_month', { id: month.id })}>{t('Delete')}</Button>}
             </TableCell>
           </TableRow>)}
         </TableBody>
       </Table>}
       <Grid container spacing={1} alignItems="center" style={{ marginTop: 12 }}>
         <Grid item xs={4} md={2}>
-          <TextField fullWidth type="number" variant="outlined" margin="dense" label="Month no." value={adding.number}
+          <TextField fullWidth type="number" variant="outlined" margin="dense" label={t('Month no.')} value={adding.number}
             InputLabelProps={{ shrink: true }} inputProps={{ min: 1, max: 120 }}
             onChange={(event) => setAdding({ ...adding, number: event.target.value })} />
         </Grid>
         <Grid item xs={8} md={4}>
-          <TextField fullWidth type="month" variant="outlined" margin="dense" label="Calendar month" value={adding.period}
+          <TextField fullWidth type="month" variant="outlined" margin="dense" label={t('Calendar month')} value={adding.period}
             InputLabelProps={{ shrink: true }} onChange={(event) => setAdding({ ...adding, period: event.target.value })} />
         </Grid>
         <Grid item>
           <Button variant="outlined" color="primary" disabled={busy || !adding.number || !adding.period}
-            onClick={() => act('save_programme_month', { programme_id: programme.id, ...adding })}>Add month</Button>
+            onClick={() => act('save_programme_month', { programme_id: programme.id, ...adding })}>{t('Add month')}</Button>
         </Grid>
         {!!months.length && <Grid item>
           <Button disabled={busy} onClick={() => act('generate_programme_months', { programme_id: programme.id })}>
-            Fill in missing months from the programme&apos;s dates
+            {t("Fill in missing months from the programme's dates")}
           </Button>
         </Grid>}
       </Grid>
       {error && <Typography role="alert" color="error">{error}</Typography>}
     </DialogContent>
-    <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    <DialogActions><Button onClick={onClose}>{t('Close')}</Button></DialogActions>
   </Dialog>;
 }
 
 /** A setting's value with its Add or Edit button. */
 function SettingCell({ value, children, onClick }) {
+  const t = useT();
   return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-    {value ? <div>{children}</div> : <Typography variant="body2" color="textSecondary">Not set</Typography>}
+    {value ? <div>{children}</div> : <Typography variant="body2" color="textSecondary">{t('Not set')}</Typography>}
     <Button size="small" color="primary" variant={value ? 'text' : 'outlined'} startIcon={value ? <Edit /> : <Add />}
-      onClick={onClick}>{value ? 'Edit' : 'Add'}</Button>
+      onClick={onClick}>{t(value ? 'Edit' : 'Add')}</Button>
   </div>;
 }
 
 export default function PwpSettingsPage() {
   const classes = useStyles();
+  const t = useT();
   const request = usePwpRequest('PWP_SETTINGS');
   const [programmes, setProgrammes] = useState(null);
   const [error, setError] = useState('');
@@ -269,47 +289,45 @@ export default function PwpSettingsPage() {
   const chosen = () => programmes.filter((programme) => selection.has(programme.id));
 
   return <div className={classes.page}>
-    <Helmet title="Wage & working days" />
-    <Section title="Wage & working days" subtitle="What each programme's muster rolls take when they are created">
+    <Helmet title={t('Wage & working days')} />
+    <Section title={t('Wage & working days')} subtitle={t("What each programme's muster rolls take when they are created")}>
       <Typography variant="body2" color="textSecondary" gutterBottom>
-        A programme needs both before its subprojects can create muster rolls. Changes apply to new muster rolls only;
-        existing ones and their payrolls keep the values they took.
+        {t('A programme needs both before its subprojects can create muster rolls. Changes apply to new muster rolls only; existing ones and their payrolls keep the values they took.')}
       </Typography>
       {!!missing && <Alert severity="warning" style={{ margin: '8px 0 12px' }}>
-        {missing} programme{missing === 1 ? ' is' : 's are'} missing a value, so {missing === 1 ? 'its' : 'their'} subprojects
-        cannot create muster rolls yet.
+        {t('{count, plural, one {# programme is missing a value, so its subprojects cannot create muster rolls yet.} other {# programmes are missing a value, so their subprojects cannot create muster rolls yet.}}', { count: missing })}
       </Alert>}
       <Notice error={error} notice={notice} />
       {!programmes && !error && <CircularProgress size={24} />}
-      {programmes && !programmes.length && <EmptyState icon={AccountBalance} title="No programmes in your area">
-        Wage rates and working-day limits are set per Public Works programme. Programmes appear here once they are set
-        up and active in the locations assigned to you.
+      {programmes && !programmes.length && <EmptyState icon={AccountBalance} title={t('No programmes in your area')}>
+        {t('Wage rates and working-day limits are set per Public Works programme. Programmes appear here once they are set up and active in the locations assigned to you.')}
       </EmptyState>}
       {!!programmes?.length && <>
-        <SelectionBar count={selection.selected.size} noun="programme" onClear={selection.clear}>
+        <SelectionBar count={selection.selected.size} onClear={selection.clear}
+          label={t('{count, plural, one {# programme selected} other {# programmes selected}}', { count: selection.selected.size })}>
           <Button size="small" variant="contained" color="primary" onClick={() => setEditing({ programmes: chosen(), kind: 'wage' })}>
-            Set wage rate
+            {t('Set wage rate')}
           </Button>
           <Button size="small" variant="contained" color="primary"
-            onClick={() => setEditing({ programmes: chosen(), kind: 'working_days' })}>Set working-day limits</Button>
+            onClick={() => setEditing({ programmes: chosen(), kind: 'working_days' })}>{t('Set working-day limits')}</Button>
         </SelectionBar>
         <Table size="small">
           <TableHead><TableRow>
             <TableCell padding="checkbox">
               <Checkbox color="primary" checked={ticked === ids.length} indeterminate={ticked > 0 && ticked < ids.length}
-                inputProps={{ 'aria-label': 'Select every programme' }}
+                inputProps={{ 'aria-label': t('Select every programme') }}
                 onChange={(event) => selection.toggle(ids, event.target.checked)} />
             </TableCell>
-            <TableCell>Programme</TableCell>
-            <TableCell style={{ width: '25%' }}>Wage rate</TableCell>
-            <TableCell style={{ width: '25%' }}>Working-day limits (per member)</TableCell>
-            <TableCell style={{ width: '22%' }}>Programme months</TableCell>
+            <TableCell>{t('Programme')}</TableCell>
+            <TableCell style={{ width: '25%' }}>{t('Wage rate')}</TableCell>
+            <TableCell style={{ width: '25%' }}>{t('Working-day limits (per member)')}</TableCell>
+            <TableCell style={{ width: '22%' }}>{t('Programme months')}</TableCell>
           </TableRow></TableHead>
           <TableBody>
             {programmes.map((programme) => <TableRow key={programme.id} hover selected={selection.has(programme.id)}>
               <TableCell padding="checkbox">
                 <Checkbox color="primary" checked={selection.has(programme.id)}
-                  inputProps={{ 'aria-label': `Select ${programme.code}` }}
+                  inputProps={{ 'aria-label': t('Select {name}', { name: programme.code }) }}
                   onChange={(event) => selection.toggle([programme.id], event.target.checked)} />
               </TableCell>
               <TableCell>
@@ -318,9 +336,9 @@ export default function PwpSettingsPage() {
               </TableCell>
               <TableCell>
                 <SettingCell value={programme.wage} onClick={() => setEditing({ programmes: [programme], kind: 'wage' })}>
-                  <Typography variant="body2">TZS {formatMoney(programme.wage?.daily_wage)} a day</Typography>
+                  <Typography variant="body2">{t('TZS {amount} a day', { amount: formatMoney(programme.wage?.daily_wage) })}</Typography>
                   <Link component="button" variant="caption" onClick={() => setRates(programme)}>
-                    {programme.wage_rates.length > 1 ? `${programme.wage_rates.length} rates` : 'Rate history'}
+                    {programme.wage_rates.length > 1 ? t('{count} rates', { count: programme.wage_rates.length }) : t('Rate history')}
                   </Link>
                 </SettingCell>
               </TableCell>
@@ -328,21 +346,21 @@ export default function PwpSettingsPage() {
                 <SettingCell value={programme.working_days}
                   onClick={() => setEditing({ programmes: [programme], kind: 'working_days' })}>
                   <Typography variant="body2">
-                    {programme.working_days?.maximum_monthly_days} a month · {programme.working_days?.maximum_total_days} in all
+                    {t('{month} a month · {total} in all', { month: programme.working_days?.maximum_monthly_days, total: programme.working_days?.maximum_total_days })}
                   </Typography>
                 </SettingCell>
               </TableCell>
               <TableCell>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   {programme.months.length ? <div>
-                    <Typography variant="body2">{plural(programme.months.length, 'month')}</Typography>
+                    <Typography variant="body2">{t('{count, plural, one {# month} other {# months}}', { count: programme.months.length })}</Typography>
                     <Typography variant="caption" color="textSecondary">
-                      {programme.months.filter((month) => month.is_active).length} active
+                      {t('{count} active', { count: programme.months.filter((month) => month.is_active).length })}
                     </Typography>
-                  </div> : <Typography variant="body2" color="textSecondary">Any month</Typography>}
+                  </div> : <Typography variant="body2" color="textSecondary">{t('Any month')}</Typography>}
                   <Button size="small" color="primary" variant={programme.months.length ? 'text' : 'outlined'}
                     startIcon={programme.months.length ? <Edit /> : <Add />}
-                    onClick={() => setMonths(programme)}>{programme.months.length ? 'Manage' : 'Set up'}</Button>
+                    onClick={() => setMonths(programme)}>{t(programme.months.length ? 'Manage' : 'Set up')}</Button>
                 </div>
               </TableCell>
             </TableRow>)}

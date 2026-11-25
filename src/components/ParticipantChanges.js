@@ -6,7 +6,7 @@ import {
 } from '@material-ui/core';
 import { SwapHoriz } from '@material-ui/icons';
 import {
-  EmptyState, ReviewActions, StatusChip, formatDate, formatDateTime, personName, pwpMessage,
+  EmptyState, ReviewActions, StatusChip, formatDate, formatDateTime, personName, pwpMessage, useT,
 } from './pwpUi';
 
 /*
@@ -35,6 +35,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 function OtherHouseholdPicker({
   request, spd, day, value, onChange,
 }) {
+  const t = useT();
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState(null);
   const [total, setTotal] = useState(0);
@@ -55,19 +56,19 @@ function OtherHouseholdPicker({
     .filter((member) => member.able && !member.busy && !member.listed)
     .map((member) => ({ ...member, household: household.code })));
   return <>
-    <TextField fullWidth size="small" variant="outlined" margin="dense" label="Search household code or member name"
+    <TextField fullWidth size="small" variant="outlined" margin="dense" label={t('Search household code or member name')}
       value={search} onChange={(event) => setSearch(event.target.value)} InputLabelProps={{ shrink: true }} />
     {!rows && <CircularProgress size={20} />}
     {rows && !options.length && <Typography variant="body2" color="textSecondary">
-      {search ? 'Nobody available matches this search.' : 'No other programme household here has anyone available.'}
+      {search ? t('Nobody available matches this search.') : t('No other programme household here has anyone available.')}
     </Typography>}
     {rows && total > rows.length && <Typography variant="caption" color="textSecondary">
-      Showing {rows.length} of {total} households with someone available; search to narrow down.
+      {t('Showing {shown} of {total} households with someone available; search to narrow down.', { shown: rows.length, total })}
     </Typography>}
     <RadioGroup value={value || ''} onChange={(event) => onChange(event.target.value)}
       style={{ maxHeight: 220, overflowY: 'auto', flexWrap: 'nowrap' }}>
       {options.map((member) => <FormControlLabel key={member.id} value={member.id} control={<Radio size="small" color="primary" />}
-        label={`${personName(member)} · ${member.household} · ${member.age} yrs`} />)}
+        label={`${personName(member)} · ${member.household} · ${t('{age} yrs', { age: member.age })}`} />)}
     </RadioGroup>
   </>;
 }
@@ -75,6 +76,7 @@ function OtherHouseholdPicker({
 export function ChangeDialog({
   request, spd, member, onClose, onDone,
 }) {
+  const t = useT();
   const [values, setValues] = useState({});
   const [standIns, setStandIns] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -107,57 +109,57 @@ export function ChangeDialog({
           replacement_id: replacementId || null, note: values.note,
         },
       });
-      onDone(`The change for ${personName(member)} was sent for review.`);
+      onDone(t('The change for {name} was sent for review.', { name: personName(member) }));
     } catch (failure) {
       setError(pwpMessage(failure.message));
     } finally { setBusy(false); }
   };
   const sameAvailable = !!standIns?.length;
   return <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-    <DialogTitle>{personName(member)} leaves this subproject</DialogTitle>
+    <DialogTitle>{t('{name} leaves this subproject', { name: personName(member) })}</DialogTitle>
     <DialogContent>
       <DialogContentText>
-        The change takes effect once its review is complete. Days already worked stay recorded and paid.
+        {t('The change takes effect once its review is complete. Days already worked stay recorded and paid.')}
       </DialogContentText>
       <Grid container spacing={1}>
         <Grid item xs={12} md={6}>
-          <TextField select fullWidth variant="outlined" margin="dense" label="Reason" value={values.reason || ''}
+          <TextField select fullWidth variant="outlined" margin="dense" label={t('Reason')} value={values.reason || ''}
             InputLabelProps={{ shrink: true }} onChange={(event) => set('reason', event.target.value)}>
-            {Object.entries(REASONS).map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
+            {Object.entries(REASONS).map(([key, label]) => <MenuItem key={key} value={key}>{t(label)}</MenuItem>)}
           </TextField>
         </Grid>
         <Grid item xs={12} md={6}>
-          <TextField fullWidth type="date" variant="outlined" margin="dense" label="Leaves from (effective date)"
+          <TextField fullWidth type="date" variant="outlined" margin="dense" label={t('Leaves from (effective date)')}
             value={values.effective_date || ''} InputLabelProps={{ shrink: true }}
             inputProps={{ min: spd.start_date, max: spd.end_date }} onChange={(event) => set('effective_date', event.target.value)} />
         </Grid>
       </Grid>
-      <Typography variant="subtitle2" style={{ marginTop: 12 }}>Replacement</Typography>
+      <Typography variant="subtitle2" style={{ marginTop: 12 }}>{t('Replacement')}</Typography>
       <RadioGroup value={values.mode || 'none'} onChange={(event) => { set('mode', event.target.value); set('replacement_id', null); }}>
-        <FormControlLabel value="none" control={<Radio size="small" color="primary" />} label="No replacement" />
+        <FormControlLabel value="none" control={<Radio size="small" color="primary" />} label={t('No replacement')} />
         <FormControlLabel value="same" disabled={!sameAvailable} control={<Radio size="small" color="primary" />}
-          label={`Someone from the same household${standIns && !sameAvailable ? ' (nobody there can work)' : ''}`} />
+          label={standIns && !sameAvailable ? t('Someone from the same household (nobody there can work)') : t('Someone from the same household')} />
         <FormControlLabel value="other" disabled={!standIns || sameAvailable} control={<Radio size="small" color="primary" />}
-          label={`Someone from another household${sameAvailable ? ' (only when the household has nobody)' : ''}`} />
+          label={sameAvailable ? t('Someone from another household (only when the household has nobody)') : t('Someone from another household')} />
       </RadioGroup>
       {values.mode === 'same' && <RadioGroup value={values.replacement_id || ''} style={{ marginLeft: 28 }}
         onChange={(event) => set('replacement_id', event.target.value)}>
         {standIns.map((person) => <FormControlLabel key={person.id} value={person.id} control={<Radio size="small" color="primary" />}
-          label={`${personName(person)} · ${person.age} yrs`} />)}
+          label={`${personName(person)} · ${t('{age} yrs', { age: person.age })}`} />)}
       </RadioGroup>}
       {values.mode === 'other' && <div style={{ marginLeft: 28 }}>
         <OtherHouseholdPicker request={request} spd={spd} day={values.effective_date} value={values.replacement_id}
           onChange={(id) => set('replacement_id', id)} />
       </div>}
-      <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label="Note for the reviewers (optional)"
+      <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Note for the reviewers (optional)')}
         value={values.note || ''} InputLabelProps={{ shrink: true }} onChange={(event) => set('note', event.target.value)} />
       {error && <Typography role="alert" color="error">{error}</Typography>}
     </DialogContent>
     <DialogActions>
-      <Button onClick={onClose}>Cancel</Button>
+      <Button onClick={onClose}>{t('Cancel')}</Button>
       <Button color="primary" variant="contained" onClick={submit}
         disabled={busy || !values.effective_date || (values.mode !== 'none' && !values.replacement_id)}>
-        {busy ? 'Sending…' : 'Send for review'}
+        {busy ? t('Sending…') : t('Send for review')}
       </Button>
     </DialogActions>
   </Dialog>;
@@ -165,17 +167,21 @@ export function ChangeDialog({
 
 /** Where a member stands: joined later as a replacement, or left. */
 export function MemberSpan({ member }) {
+  const t = useT();
   if (member.exited_on) {
-    return <Chip size="small" variant="outlined" label={`Left ${formatDate(member.exited_on)} · ${REASONS[member.exit_reason] || member.exit_reason}`} />;
+    return <Chip size="small" variant="outlined" label={t('Left {date} · {reason}', {
+      date: formatDate(member.exited_on), reason: REASONS[member.exit_reason] ? t(REASONS[member.exit_reason]) : member.exit_reason,
+    })} />;
   }
-  if (member.change_pending) return <Chip size="small" label="Change awaiting review" style={{ background: '#fff3e0' }} />;
-  if (member.joined_on) return <Chip size="small" variant="outlined" label={`Joined ${formatDate(member.joined_on)}`} />;
+  if (member.change_pending) return <Chip size="small" label={t('Change awaiting review')} style={{ background: '#fff3e0' }} />;
+  if (member.joined_on) return <Chip size="small" variant="outlined" label={t('Joined {date}', { date: formatDate(member.joined_on) })} />;
   return null;
 }
 
 function PendingChange({
   request, change, onDone,
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const act = async (action, data, message) => {
@@ -192,51 +198,53 @@ function PendingChange({
   return <Paper variant="outlined" style={{ padding: 12, marginBottom: 8 }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <Typography variant="body2" style={{ fontWeight: 600 }}>
-        {change.participant.name} ({change.participant.household}) leaves from {formatDate(change.effective_date)}
+        {t('{name} ({household}) leaves from {date}', { name: change.participant.name, household: change.participant.household, date: formatDate(change.effective_date) })}
       </Typography>
       <StatusChip status={change.status} />
     </div>
     <Typography variant="body2">
-      {REASONS[change.reason]}.{' '}
-      {change.replacement ? `Replaced by ${change.replacement.name}${change.replacement.same_household ? ' (same household)' : ` (household ${change.replacement.household})`}.` : 'No replacement.'}
+      {t(REASONS[change.reason])}.{' '}
+      {!change.replacement ? t('No replacement.') : change.replacement.same_household
+        ? t('Replaced by {name} (same household).', { name: change.replacement.name })
+        : t('Replaced by {name} (household {household}).', { name: change.replacement.name, household: change.replacement.household })}
     </Typography>
     <Typography variant="caption" color="textSecondary" display="block">
-      Raised by {change.raised_by} on {formatDateTime(change.raised_at)}{change.note ? ` · “${change.note}”` : ''}
+      {t('Raised by {by} on {when}', { by: change.raised_by, when: formatDateTime(change.raised_at) })}{change.note ? ` · “${change.note}”` : ''}
     </Typography>
     {error && <Typography role="alert" color="error">{error}</Typography>}
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-      <ReviewActions review={change.review} what="change" busy={busy}
+      <ReviewActions review={change.review} what={t('change')} busy={busy}
         onDecide={(decision, comment) => act('review_participant_change', { decision, comment },
-          decision === 'APPROVED' ? `${change.review.current.label} approved.` : 'The change was returned.')} />
+          decision === 'APPROVED' ? t('{step} approved.', { step: change.review.current.label }) : t('The change was returned.'))} />
       {change.own && <Button size="small" variant="outlined" disabled={busy}
-        onClick={() => act('withdraw_participant_change', {}, 'The change was withdrawn.')}>Withdraw</Button>}
+        onClick={() => act('withdraw_participant_change', {}, t('The change was withdrawn.'))}>{t('Withdraw')}</Button>}
     </div>
   </Paper>;
 }
 
 /** Changes awaiting review, then earlier ones. */
 export function ParticipantChanges({ request, changes, onDone }) {
+  const t = useT();
   const open = changes.filter((change) => change.status === 'IN_REVIEW');
   const earlier = changes.filter((change) => change.status !== 'IN_REVIEW');
   return <div style={{ marginTop: 24 }}>
-    <Typography variant="subtitle1" gutterBottom>Exits and replacements</Typography>
-    {!changes.length && <EmptyState icon={SwapHoriz} title="No exits or replacements">
-      When a participant drops out, dies, moves away or can no longer work, use Exit or replace on their row. The change
-      takes effect once its review is complete.
+    <Typography variant="subtitle1" gutterBottom>{t('Exits and replacements')}</Typography>
+    {!changes.length && <EmptyState icon={SwapHoriz} title={t('No exits or replacements')}>
+      {t('When a participant drops out, dies, moves away or can no longer work, use Exit or replace on their row. The change takes effect once its review is complete.')}
     </EmptyState>}
     {open.map((change) => <PendingChange key={change.id} request={request} change={change} onDone={onDone} />)}
     {!!earlier.length && <Table size="small" style={{ marginTop: 8 }}>
       <TableHead><TableRow>
-        <TableCell>Participant</TableCell><TableCell>Leaves from</TableCell><TableCell>Reason</TableCell>
-        <TableCell>Replacement</TableCell><TableCell>Outcome</TableCell><TableCell>Raised</TableCell>
+        <TableCell>{t('Participant')}</TableCell><TableCell>{t('Leaves from')}</TableCell><TableCell>{t('Reason')}</TableCell>
+        <TableCell>{t('Replacement')}</TableCell><TableCell>{t('Outcome')}</TableCell><TableCell>{t('Raised')}</TableCell>
       </TableRow></TableHead>
       <TableBody>
         {earlier.map((change) => <TableRow key={change.id}>
           <TableCell>{change.participant.name}<Typography variant="caption" color="textSecondary" display="block">{change.participant.household}</Typography></TableCell>
           <TableCell>{formatDate(change.effective_date)}</TableCell>
-          <TableCell>{REASONS[change.reason]}</TableCell>
+          <TableCell>{t(REASONS[change.reason])}</TableCell>
           <TableCell>{change.replacement ? change.replacement.name : '—'}</TableCell>
-          <TableCell><StatusChip status={OUTCOME[change.status]} label={change.status === 'WITHDRAWN' ? 'Withdrawn' : undefined} /></TableCell>
+          <TableCell><StatusChip status={OUTCOME[change.status]} label={change.status === 'WITHDRAWN' ? t('Withdrawn') : undefined} /></TableCell>
           <TableCell>{change.raised_by}<Typography variant="caption" color="textSecondary" display="block">{formatDateTime(change.raised_at)}</Typography></TableCell>
         </TableRow>)}
       </TableBody>

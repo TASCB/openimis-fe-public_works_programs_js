@@ -30,7 +30,7 @@ const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) {
 const MAX_BATCH = 500;
 const PAGE_SIZES = [10, 25, 50, 100];
 
-import { pwpMessage } from './pwpUi';
+import { pwpMessage, useT } from './pwpUi';
 
 export { pwpMessage };
 
@@ -40,9 +40,10 @@ export function roleLabel(role) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
 }
 
-const genderLabel = (gender) => ({ F: 'Female', M: 'Male' }[gender] || '');
+const GENDER = { F: 'Female', M: 'Male' };
 
 function Members({ members }) {
+  const t = useT();
   if (!members?.length) return <Typography variant="body2" color="textSecondary">—</Typography>;
   return members.map((member) => (
     <div key={member.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: '2px 0' }}>
@@ -51,22 +52,25 @@ function Members({ members }) {
         {[member.first_name, member.last_name].filter(Boolean).join(' ')}
       </Typography>
       <Typography variant="caption" color="textSecondary">
-        {[genderLabel(member.gender), member.age == null ? null : `${member.age} yrs`, roleLabel(member.role)]
-          .filter(Boolean).join(' · ')}
+        {[GENDER[member.gender] ? t(GENDER[member.gender]) : null, member.age == null ? null : t('{age} yrs', { age: member.age }),
+          member.role ? t(roleLabel(member.role)) : null].filter(Boolean).join(' · ')}
       </Typography>
-      {member.able && <Chip size="small" color="primary" variant="outlined" label="Can work" />}
-      {member.disabled && <Chip size="small" variant="outlined" label="Disability" />}
+      {member.able && <Chip size="small" color="primary" variant="outlined" label={t('Can work')} />}
+      {member.disabled && <Chip size="small" variant="outlined" label={t('Disability')} />}
     </div>
   ));
 }
 
 function HouseholdCells({ household }) {
+  const t = useT();
   const [village, ward, district] = household.place || [];
   const score = Number(household.pmt_score);
   return <>
     <TableCell>
       <Typography variant="body2" style={{ fontWeight: 600 }}>{household.code}</Typography>
-      {household.head && <Typography variant="caption" color="textSecondary">Head: {household.head}</Typography>}
+      {household.head && <Typography variant="caption" color="textSecondary">
+        {t('Head: {name}', { name: household.head })}
+      </Typography>}
     </TableCell>
     <TableCell>
       <Typography variant="body2">{village}</Typography>
@@ -76,7 +80,7 @@ function HouseholdCells({ household }) {
     <TableCell>
       {Number.isFinite(score) ? score.toLocaleString(undefined, { maximumFractionDigits: 3 }) : household.pmt_score}
       {household.cutoff && <Typography variant="caption" color="textSecondary" display="block">
-        cut-off {Number(household.cutoff)}
+        {t('cut-off {value}', { value: Number(household.cutoff) })}
       </Typography>}
     </TableCell>
   </>;
@@ -89,17 +93,18 @@ const labels = (locations) => (locations || []).map((location) => location.label
  * overlaps with the programme's approved locations; or why they cannot register.
  */
 export function RegistrationArea({ area }) {
+  const t = useT();
   if (!area) return null;
   return <Paper variant="outlined" style={{ padding: '10px 16px', marginBottom: 16 }}>
     <Grid container spacing={2}>
       <Grid item xs={12} md={6}>
-        <Typography variant="caption" color="textSecondary" display="block">Your location</Typography>
+        <Typography variant="caption" color="textSecondary" display="block">{t('Your location')}</Typography>
         <Typography variant="body2" style={{ fontWeight: 600 }} data-testid="pwp-assigned-location">
-          {area.assigned == null ? 'All locations (administrator)' : labels(area.assigned) || 'None assigned'}
+          {area.assigned == null ? t('All locations (administrator)') : labels(area.assigned) || t('None assigned')}
         </Typography>
       </Grid>
       {!area.reason && <Grid item xs={12} md={6}>
-        <Typography variant="caption" color="textSecondary" display="block">Registering households in</Typography>
+        <Typography variant="caption" color="textSecondary" display="block">{t('Registering households in')}</Typography>
         <Typography variant="body2">{labels(area.overlap)}</Typography>
       </Grid>}
     </Grid>
@@ -142,6 +147,7 @@ function useDebounced(value, delay = 400) {
  * that household benefit plan (its PWP programme is set up on first use); otherwise into `programme`.
  */
 export function RegisterList({ request, programme, canRegister, onRegistered, benefitPlanId, area }) {
+  const t = useT();
   const [searchText, setSearchText] = useState('');
   const search = useDebounced(searchText.trim());
   const [page, setPage] = useState(0);
@@ -183,7 +189,7 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
         }
         : { action: 'register_households', data: { programme_id: programme.id, household_ids: [...selected] } });
       const registered = data?.executePwp?.result?.registered ?? selected.size;
-      setNotice(`${registered} household${registered === 1 ? ' was' : 's were'} registered in ${programme.name}.`);
+      setNotice(t('{count, plural, one {# household was} other {# households were}} registered in {programme}.', { count: registered, programme: programme.name }));
       setSelected(new Set());
       setRefresh((value) => value + 1);
       onRegistered();
@@ -197,7 +203,7 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
   if (blocked) return <RegistrationArea area={area} />;
   return <>
     <RegistrationArea area={area} />
-    {!benefitPlanId && <TextField label="Search household code or member name" value={searchText} style={{ minWidth: 360 }}
+    {!benefitPlanId && <TextField label={t('Search household code or member name')} value={searchText} style={{ minWidth: 360 }}
       onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />}
 
     <Paper variant="outlined" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
@@ -205,16 +211,19 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
       <Typography variant="body2" role="status">
         {selected.size
           ? <>
-            <strong>{selected.size} household{selected.size === 1 ? '' : 's'} selected</strong>{' '}
-            <Button size="small" color="primary" onClick={() => setSelected(new Set())}>Clear selection</Button>
-            {tooMany && <span style={{ color: '#d32f2f', marginLeft: 8 }}>Register at most {limit.toLocaleString()} at a time.</span>}
+            <strong>{t('{count, plural, one {# household selected} other {# households selected}}', { count: selected.size })}</strong>{' '}
+            <Button size="small" color="primary" onClick={() => setSelected(new Set())}>{t('Clear selection')}</Button>
+            {tooMany && <span style={{ color: '#d32f2f', marginLeft: 8 }}>
+              {t('Register at most {limit} at a time.', { limit: limit.toLocaleString() })}
+            </span>}
           </>
-          : list.loading ? 'Searching…'
-            : `${list.total.toLocaleString()} household${list.total === 1 ? '' : 's'} meet${list.total === 1 ? 's' : ''} the criteria`}
+          : list.loading ? t('Searching…')
+            : t('{count, plural, one {# household meets} other {# households meet}} the criteria', { count: list.total })}
       </Typography>
       {canRegister && <Button variant="contained" color="primary" disabled={!selected.size || tooMany || saving}
         onClick={() => setConfirming(true)}>
-        {saving ? 'Registering…' : selected.size ? `Register ${selected.size} household${selected.size === 1 ? '' : 's'}` : 'Register'}
+        {saving ? t('Registering…') : selected.size
+          ? t('Register {count, plural, one {# household} other {# households}}', { count: selected.size }) : t('Register')}
       </Button>}
     </Paper>
     {notice && <Typography role="status" color="primary" gutterBottom>{notice}</Typography>}
@@ -224,32 +233,34 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
       <Table size="small">
         <TableHead><TableRow>
           {canRegister && <TableCell padding="checkbox">
-            <Checkbox color="primary" inputProps={{ 'aria-label': 'Select every household on this page' }}
+            <Checkbox color="primary" inputProps={{ 'aria-label': t('Select every household on this page') }}
               disabled={!selectable.length} checked={!!selectable.length && tickedOnPage === selectable.length}
               indeterminate={tickedOnPage > 0 && tickedOnPage < selectable.length}
               onChange={(event) => toggle(selectable, event.target.checked)} />
           </TableCell>}
-          <TableCell>Household</TableCell><TableCell>Village</TableCell><TableCell>Members</TableCell>
-          <TableCell>PMT score</TableCell><TableCell>Note</TableCell>
+          <TableCell>{t('Household')}</TableCell><TableCell>{t('Village')}</TableCell><TableCell>{t('Members')}</TableCell>
+          <TableCell>{t('PMT score')}</TableCell><TableCell>{t('Note')}</TableCell>
         </TableRow></TableHead>
         <TableBody>
           {list.loading && !list.rows.length && <TableRow><TableCell colSpan={6} align="center"><CircularProgress size={24} /></TableCell></TableRow>}
           {!list.loading && !list.rows.length && <TableRow><TableCell colSpan={6} align="center">
             <Typography color="textSecondary">
-              {search ? 'No household matches this search.'
-                : 'No household in your area meets the criteria, or all of them are registered.'}
+              {search ? t('No household matches this search.')
+                : t('No household in your area meets the criteria, or all of them are registered.')}
             </Typography>
           </TableCell></TableRow>}
           {list.rows.map((household) => (
             <TableRow key={household.id} hover selected={selected.has(household.id)} style={{ opacity: list.loading ? 0.6 : 1 }}>
               {canRegister && <TableCell padding="checkbox">
                 <Checkbox color="primary" disabled={!!household.blocked} checked={selected.has(household.id)}
-                  inputProps={{ 'aria-label': `Select household ${household.code}` }}
+                  inputProps={{ 'aria-label': t('Select household {code}', { code: household.code }) }}
                   onChange={(event) => toggle([household.id], event.target.checked)} />
               </TableCell>}
               <HouseholdCells household={household} />
               <TableCell>{household.blocked
-                && <Typography variant="caption">Already in the benefit plan as {roleLabel(household.blocked)}: resolve that first</Typography>}
+                && <Typography variant="caption">
+                  {t('Already in the benefit plan as {status}: resolve that first', { status: t(roleLabel(household.blocked)) })}
+                </Typography>}
               </TableCell>
             </TableRow>
           ))}
@@ -261,15 +272,14 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
       onChangeRowsPerPage={(event) => { setPageSize(Number(event.target.value)); setPage(0); }} />
 
     <Dialog open={confirming} onClose={() => setConfirming(false)}>
-      <DialogTitle>Register {selected.size} household{selected.size === 1 ? '' : 's'}?</DialogTitle>
+      <DialogTitle>{t('Register {count, plural, one {# household} other {# households}}?', { count: selected.size })}</DialogTitle>
       <DialogContent><DialogContentText>
-        {selected.size === 1 ? 'The household joins' : `The ${selected.size} households join`} {programme.name} as active
-        beneficiaries straight away.
+        {t('{count, plural, one {The household joins} other {The # households join}} {programme} as active beneficiaries straight away.', { count: selected.size, programme: programme.name })}
       </DialogContentText></DialogContent>
       <DialogActions>
-        <Button onClick={() => setConfirming(false)}>Cancel</Button>
+        <Button onClick={() => setConfirming(false)}>{t('Cancel')}</Button>
         <Button color="primary" variant="contained" onClick={register}>
-          Register {selected.size} household{selected.size === 1 ? '' : 's'}
+          {t('Register {count, plural, one {# household} other {# households}}', { count: selected.size })}
         </Button>
       </DialogActions>
     </Dialog>
@@ -277,6 +287,7 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
 }
 
 function RegisteredList({ request, programme, refreshKey }) {
+  const t = useT();
   const [searchText, setSearchText] = useState('');
   const search = useDebounced(searchText.trim());
   const [page, setPage] = useState(0);
@@ -286,24 +297,24 @@ function RegisteredList({ request, programme, refreshKey }) {
     id: programme.id, search: search || null, first: pageSize, offset: page * pageSize,
   }, true, refreshKey);
   return <>
-    <TextField label="Search household code" value={searchText} style={{ minWidth: 320 }}
+    <TextField label={t('Search household code')} value={searchText} style={{ minWidth: 320 }}
       onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />
     {list.error && <Typography role="alert" color="error">{list.error}</Typography>}
     <div style={{ overflowX: 'auto', marginTop: 16 }}>
       <Table size="small">
         <TableHead><TableRow>
-          <TableCell>Household</TableCell><TableCell>Village</TableCell><TableCell>Members</TableCell>
-          <TableCell>PMT at registration</TableCell><TableCell>Status</TableCell><TableCell>Registered on</TableCell>
+          <TableCell>{t('Household')}</TableCell><TableCell>{t('Village')}</TableCell><TableCell>{t('Members')}</TableCell>
+          <TableCell>{t('PMT at registration')}</TableCell><TableCell>{t('Status')}</TableCell><TableCell>{t('Registered on')}</TableCell>
         </TableRow></TableHead>
         <TableBody>
           {!list.loading && !list.rows.length && <TableRow><TableCell colSpan={6} align="center">
             <Typography color="textSecondary">
-              {search ? 'No registered household matches this search.' : 'No household has been registered in this programme yet.'}
+              {search ? t('No registered household matches this search.') : t('No household has been registered in this programme yet.')}
             </Typography>
           </TableCell></TableRow>}
           {list.rows.map((household) => <TableRow key={household.id}>
             <HouseholdCells household={household} />
-            <TableCell>{roleLabel(household.status)}</TableCell>
+            <TableCell>{t(roleLabel(household.status))}</TableCell>
             <TableCell>{household.registered_at ? new Date(household.registered_at).toLocaleDateString() : ''}</TableCell>
           </TableRow>)}
         </TableBody>
@@ -316,6 +327,7 @@ function RegisteredList({ request, programme, refreshKey }) {
 }
 
 export default function PwpHouseholdRegistration({ request, programmeId, onRegistered }) {
+  const t = useT();
   const [programme, setProgramme] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('register');
@@ -336,16 +348,16 @@ export default function PwpHouseholdRegistration({ request, programmeId, onRegis
   const canRegister = !!programme.permissions?.capture;
   const current = canRegister ? tab : 'registered';
   return <>
-    <Typography variant="h6">Household registration</Typography>
+    <Typography variant="h6">{t('Household registration')}</Typography>
     <Typography variant="body2" color="textSecondary" gutterBottom>
-      Households listed for registration are in your assigned location, within the programme's approved locations,
-      have a PMT score above {programme.pmt_cutoff == null ? 'their own PMT cut-off' : Number(programme.pmt_cutoff)},
-      and have at least one member aged 18–65 without a recorded disability.
+      {t("Households listed for registration are in your assigned location, within the programme's approved locations, have a PMT score above {cutoff}, and have at least one member aged 18–65 without a recorded disability.", {
+        cutoff: programme.pmt_cutoff == null ? t('their own PMT cut-off') : Number(programme.pmt_cutoff),
+      })}
     </Typography>
     <Tabs value={current} onChange={(_, next) => setTab(next)} indicatorColor="primary" textColor="primary"
       style={{ marginBottom: 16, borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
-      {canRegister && <Tab value="register" label="Register households" />}
-      <Tab value="registered" label={`Registered (${(programme.registered || 0).toLocaleString()})`} />
+      {canRegister && <Tab value="register" label={t('Register households')} />}
+      <Tab value="registered" label={`${t('Registered')} (${(programme.registered || 0).toLocaleString()})`} />
     </Tabs>
     {current === 'register'
       && <RegisterList request={request} programme={programme} canRegister={canRegister} onRegistered={registered}

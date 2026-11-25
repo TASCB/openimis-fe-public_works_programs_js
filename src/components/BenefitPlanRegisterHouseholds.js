@@ -5,6 +5,7 @@ import {
 } from '@material-ui/core';
 import { RegisterList, pwpMessage } from './PwpHouseholdRegistration';
 import usePwpRequest from '../hooks/usePwpRequest';
+import { useT } from './pwpUi';
 import {
   RIGHT_PWP_CAPTURE, RIGHT_PWP_LOCATION_APPROVE, RIGHT_PWP_LOCATION_SUBMIT, ROUTE_PROGRAMME_LOCATIONS,
 } from '../constants';
@@ -12,6 +13,7 @@ import {
 const PLAN_REGISTRATION = `query PwpPlanRegistration($plan: UUID!) { pwpPlanRegistration(benefitPlanId: $plan) }`;
 
 function RegisterDialog({ benefitPlan, onClose }) {
+  const t = useT();
   const rights = useSelector((state) => state.core?.user?.i_user?.rights) || [];
   const request = usePwpRequest('PWP_BENEFIT_PLAN_REGISTRATION');
   const [info, setInfo] = useState(null);
@@ -30,23 +32,21 @@ function RegisterDialog({ benefitPlan, onClose }) {
   };
   const [minAge, maxAge] = info?.working_age || [18, 65];
   const cutoff = info?.pmt_cutoff == null
-    ? "above the household's own PMT cut-off (from PMT targeting)"
-    : `above ${Number(info.pmt_cutoff)}`;
+    ? t("above the household's own PMT cut-off (from PMT targeting)")
+    : t('above {value}', { value: Number(info.pmt_cutoff) });
 
   return (
     <Dialog open onClose={close} maxWidth="lg" fullWidth>
-      <DialogTitle>Register households in {benefitPlan.name}</DialogTitle>
+      <DialogTitle>{t('Register households in {name}', { name: benefitPlan.name })}</DialogTitle>
       <DialogContent dividers>
         {error && <Typography role="alert" color="error">{error}</Typography>}
         {!error && !info && <CircularProgress size={24} />}
         {info && <>
           <Typography variant="body2" color="textSecondary" gutterBottom>
-            Households in your location are listed straight away. A household is listed when it is within the
-            programme's approved locations, its PMT score is {cutoff}, and at least one member is aged {minAge}–{maxAge}{' '}
-            without a recorded disability. Registered households become active beneficiaries of this plan straight away.
+            {t("Households in your location are listed straight away. A household is listed when it is within the programme's approved locations, its PMT score is {cutoff}, and at least one member is aged {min}–{max} without a recorded disability. Registered households become active beneficiaries of this plan straight away.", { cutoff, min: minAge, max: maxAge })}
           </Typography>
           {info.locations_change_pending && <Typography variant="body2" color="textSecondary" gutterBottom>
-            A change to the programme's locations is awaiting review. Until it is approved, the approved locations apply.
+            {t("A change to the programme's locations is awaiting review. Until it is approved, the approved locations apply.")}
           </Typography>}
           <RegisterList request={request} benefitPlanId={benefitPlan.id} canRegister area={info.registration_area}
             programme={{ name: benefitPlan.name, registration_remaining: info.registration_remaining }}
@@ -54,11 +54,11 @@ function RegisterDialog({ benefitPlan, onClose }) {
           {info.registration_area?.reason === 'NO_PROGRAMME_LOCATIONS'
             && rights.some((right) => [RIGHT_PWP_LOCATION_SUBMIT, RIGHT_PWP_LOCATION_APPROVE].includes(right))
             && <Button color="primary" href={`${process.env.PUBLIC_URL || ''}/${ROUTE_PROGRAMME_LOCATIONS}/${benefitPlan.id}`}>
-              Open programme locations
+              {t('Open programme locations')}
             </Button>}
         </>}
       </DialogContent>
-      <DialogActions><Button onClick={close}>Close</Button></DialogActions>
+      <DialogActions><Button onClick={close}>{t('Close')}</Button></DialogActions>
     </Dialog>
   );
 }
@@ -67,10 +67,11 @@ function RegisterDialog({ benefitPlan, onClose }) {
 export default function BenefitPlanRegisterHouseholds({ benefitPlan }) {
   const rights = useSelector((state) => state.core?.user?.i_user?.rights) || [];
   const [open, setOpen] = useState(false);
+  const t = useT();
   if (!benefitPlan?.id || benefitPlan.type !== 'GROUP' || !rights.includes(RIGHT_PWP_CAPTURE)) return null;
   return <>
     <Button variant="contained" color="primary" onClick={() => setOpen(true)} style={{ marginTop: '6px', marginRight: '8px' }}>
-      Register households
+      {t('Register households')}
     </Button>
     {open && <RegisterDialog benefitPlan={benefitPlan} onClose={() => setOpen(false)} />}
   </>;

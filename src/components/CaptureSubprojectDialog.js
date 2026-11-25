@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField, Typography,
 } from '@material-ui/core';
-import { formatDate, plural, pwpMessage } from './pwpUi';
+import { formatDate, pwpMessage, useT } from './pwpUi';
 
 const LOCATIONS = `query PwpSpdLocations($id: UUID!) { pwpSpdLocations(programmeId: $id) }`;
 const SECTORS = `query PwpSectors { pwpSectors }`;
@@ -38,6 +38,7 @@ export default function CaptureSubprojectDialog({
   const [error, setError] = useState('');
   const [reference, setReference] = useState(null);
   const [sectors, setSectors] = useState(null);
+  const t = useT();
   const programme = programmes.find((item) => item.id === programmeId);
 
   useEffect(() => {
@@ -96,52 +97,51 @@ export default function CaptureSubprojectDialog({
   };
 
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-    <DialogTitle>{spd ? `Edit ${spd.name}` : 'Capture a subproject'}</DialogTitle>
+    <DialogTitle>{spd ? t('Edit {name}', { name: spd.name }) : t('Capture a subproject')}</DialogTitle>
     <DialogContent>
       <Typography variant="body2" color="textSecondary" gutterBottom>
-        A subproject sits in a ward or village inside one of the programme&apos;s working PAAs. Its participants are
-        chosen later from the programme&apos;s registered households there. It is reviewed first.
+        {t("A subproject sits in a ward or village inside one of the programme's working PAAs. Its participants are chosen later from the programme's registered households there. It is reviewed first.")}
       </Typography>
       {spd && <Typography variant="body2" style={{ color: '#e65100' }} gutterBottom>
-        Saving sends it back to review: any approval it already had no longer stands.
+        {t('Saving sends it back to review: any approval it already had no longer stands.')}
       </Typography>}
       <Grid container spacing={1}>
-        <Field md={12} select label="Programme" value={programmeId} disabled={!!spd} onChange={(value) => { setProgrammeId(value); set('location_id')(''); }}>
+        <Field md={12} select label={t('Programme')} value={programmeId} disabled={!!spd} onChange={(value) => { setProgrammeId(value); set('location_id')(''); }}>
           {programmes.map((item) => <MenuItem key={item.id} value={item.id}>{item.code} · {item.name}</MenuItem>)}
         </Field>
-        <Field md={12} select label="Location (ward or village)" value={values.location_id} onChange={set('location_id')}
+        <Field md={12} select label={t('Location (ward or village)')} value={values.location_id} onChange={set('location_id')}
           disabled={!programmeId || places.loading || (!places.locations.length && !spd)}
           helperText={places.error || (programmeId && !places.loading && !places.locations.length
-            ? 'No registered programme households in its working PAAs yet. Register households under the programme first.'
-            : places.paas?.length ? `Working PAAs: ${places.paas.join('; ')}` : ' ')}
+            ? t('No registered programme households in its working PAAs yet. Register households under the programme first.')
+            : places.paas?.length ? t('Working PAAs: {paas}', { paas: places.paas.join('; ') }) : ' ')}
           error={!!places.error}>
           {spd && !places.locations.some((location) => location.id === spd.location_id)
             && <MenuItem value={spd.location_id}>{spd.location}</MenuItem>}
           {places.locations.map((location) => <MenuItem key={location.id} value={location.id}>
-            {location.label} · {plural(location.households, 'household')}
+            {location.label} · {t('{count, plural, one {# household} other {# households}}', { count: location.households })}
           </MenuItem>)}
         </Field>
-        <Field label="Subproject name" value={values.name} onChange={set('name')} />
-        <Field select label="Sector" value={values.sector_id} onChange={set('sector_id')} disabled={!sectors?.length}
-          helperText={sectors && !sectors.length ? 'No sectors yet: they are proposed and approved under Public Works → Sectors.' : ' '}>
+        <Field label={t('Subproject name')} value={values.name} onChange={set('name')} />
+        <Field select label={t('Sector')} value={values.sector_id} onChange={set('sector_id')} disabled={!sectors?.length}
+          helperText={sectors && !sectors.length ? t('No sectors yet: they are proposed and approved under Public Works → Sectors.') : ' '}>
           {(sectors || []).map((sector) => <MenuItem key={sector.id} value={sector.id}>{sector.name}</MenuItem>)}
         </Field>
-        <Field md={12} multiline rows={2} label="Description" value={values.description} onChange={set('description')} />
-        <Field md={4} type="date" label="Start date" value={values.start_date} onChange={set('start_date')}
+        <Field md={12} multiline rows={2} label={t('Description')} value={values.description} onChange={set('description')} />
+        <Field md={4} type="date" label={t('Start date')} value={values.start_date} onChange={set('start_date')}
           inputProps={{ min: programme?.start_date, max: programme?.end_date }} />
-        <Field md={4} type="date" label="End date" value={values.end_date} onChange={set('end_date')}
+        <Field md={4} type="date" label={t('End date')} value={values.end_date} onChange={set('end_date')}
           inputProps={{ min: values.start_date || programme?.start_date, max: programme?.end_date }} />
-        <Field md={4} type="number" label="Budget (TZS)" value={values.budget} onChange={set('budget')} inputProps={{ min: 0 }} />
+        <Field md={4} type="number" label={t('Budget (TZS)')} value={values.budget} onChange={set('budget')} inputProps={{ min: 0 }} />
       </Grid>
       {programme && <Typography variant="caption" color="textSecondary">
-        Dates must fall within the programme: {formatDate(programme.start_date)} – {formatDate(programme.end_date)}.
+        {t('Dates must fall within the programme: {start} – {end}.', { start: formatDate(programme.start_date), end: formatDate(programme.end_date) })}
       </Typography>}
       {error && <Typography role="alert" color="error" style={{ marginTop: 8 }}>{error}</Typography>}
     </DialogContent>
     <DialogActions>
-      <Button onClick={onClose}>Cancel</Button>
+      <Button onClick={onClose}>{t('Cancel')}</Button>
       <Button color="primary" variant="contained" disabled={busy || !complete} onClick={submit}>
-        {busy ? 'Saving…' : spd ? 'Save and send to review' : 'Submit for review'}
+        {busy ? t('Saving…') : spd ? t('Save and send to review') : t('Submit for review')}
       </Button>
     </DialogActions>
   </Dialog>;

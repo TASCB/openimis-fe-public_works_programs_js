@@ -144,7 +144,13 @@
     "musterRolls.status": "Status",
     "musterRolls.days": "Days completed",
     "musterRolls.present": "Present days",
-    "musterRolls.amount": "Amount"
+    "musterRolls.amount": "Amount",
+    "menu.hub": "Hub",
+    "menu.subprojects": "Subprojects",
+    "menu.musterRolls": "Attendance & payroll",
+    "menu.settings": "Wage & working days",
+    "menu.sectors": "Sectors",
+    "menu.programmeLocations": "Programme locations"
   },
   "socialProtection": {
     "project.activity": "Activity type",

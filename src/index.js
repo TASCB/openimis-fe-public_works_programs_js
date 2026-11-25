@@ -8,7 +8,10 @@ import {
 } from '@material-ui/icons';
 import { FormattedMessage } from '@openimis/fe-core';
 import messages_en from './translations/en.json';
+import messages_sw from './translations/sw.json';
+import texts_sw from './translations/sw-texts.json';
 import reducer from './reducer';
+import { TEXT_PREFIX } from './components/pwpUi';
 import PublicWorksMainMenu from './menu/PublicWorksMainMenu';
 import ProjectsPage from './pages/ProjectsPage';
 import PwpWorkspacePage from './pages/PwpWorkspacePage';
@@ -89,7 +92,18 @@ import {
 } from './constants';
 
 const DEFAULT_CONFIG = {
-  translations: [{ key: 'en', messages: flatten(messages_en) }],
+  // Swahili: the keyed texts, and the English texts the pages pass to useT() under TEXT_PREFIX. A text not translated shows
+  // in English, from its English key or from the text itself.
+  translations: [
+    { key: 'en', messages: flatten(messages_en) },
+    {
+      key: 'sw',
+      messages: {
+        ...flatten(messages_sw),
+        ...Object.fromEntries(Object.entries(texts_sw).map(([text, swahili]) => [`${TEXT_PREFIX}${text}`, swahili])),
+      },
+    },
+  ],
   reducers: [{ key: MODULE_NAME, reducer }],
   'core.MainMenu': [{ name: PUBLIC_WORKS_MAIN_MENU_ID, component: PublicWorksMainMenu }],
   'core.Router': [
@@ -135,42 +149,42 @@ const DEFAULT_CONFIG = {
   // Items of the top-level "Public Works" menu (PublicWorksMainMenu)
   [PUBLIC_WORKS_MAIN_MENU_CONTRIBUTION_KEY]: [
     {
-      text: 'Hub',
+      text: <FormattedMessage module={MODULE_NAME} id="menu.hub" />,
       icon: <Dashboard />,
       route: `/${ROUTE_HUB}`,
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
       id: 'publicWorksPrograms.hub',
     },
     {
-      text: 'Subprojects',
+      text: <FormattedMessage module={MODULE_NAME} id="menu.subprojects" />,
       icon: <Work />,
       route: `/${ROUTE_SUBPROJECTS}`,
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
       id: 'publicWorksPrograms.subprojects',
     },
     {
-      text: 'Attendance & payroll',
+      text: <FormattedMessage module={MODULE_NAME} id="menu.musterRolls" />,
       icon: <EventNote />,
       route: `/${ROUTE_MUSTER_ROLLS}`,
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
       id: 'publicWorksPrograms.musterRolls',
     },
     {
-      text: 'Wage & working days',
+      text: <FormattedMessage module={MODULE_NAME} id="menu.settings" />,
       icon: <Build />,
       route: '/publicWorksPrograms/settings',
       filter: (rights) => rights.includes(RIGHT_PWP_SETTINGS_MANAGE),
       id: 'publicWorksPrograms.settings',
     },
     {
-      text: 'Sectors',
+      text: <FormattedMessage module={MODULE_NAME} id="menu.sectors" />,
       icon: <Category />,
       route: `/${ROUTE_SECTORS}`,
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
       id: 'publicWorksPrograms.sectors',
     },
     {
-      text: 'Programme locations',
+      text: <FormattedMessage module={MODULE_NAME} id="menu.programmeLocations" />,
       icon: <Room />,
       route: `/${ROUTE_PROGRAMME_LOCATIONS}`,
       filter: (rights) => [RIGHT_PWP_LOCATION_SUBMIT, RIGHT_PWP_LOCATION_APPROVE].some((right) => rights.includes(right)),

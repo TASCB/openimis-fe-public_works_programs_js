@@ -1,5 +1,6 @@
 /* eslint-disable camelcase */
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useIntl } from 'react-intl';
 import {
   Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Grid, IconButton,
   Paper, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
@@ -12,6 +13,20 @@ import { ChevronLeft, InboxOutlined } from '@material-ui/icons';
  * and behave the same: titled panels, one set of status words and colours, the subproject's step tracker, and the
  * PAA → TMU approve / return controls.
  */
+
+/**
+ * Text on the Public Works pages is written in English where it is used, `t('Approve · {step}', { step })`, and
+ * looked up by that English text in the user's language: translations/sw-texts.json holds the Swahili (`npm run
+ * check-sw` lists texts still missing). A text with no translation shows in English. Values use ICU syntax, plurals
+ * too: `t('{count, plural, one {# household} other {# households}}', { count })`.
+ */
+export const TEXT_PREFIX = 'pwp:';
+
+export function useT() {
+  const intl = useIntl();
+  return useCallback((text, values) => intl.formatMessage({ id: `${TEXT_PREFIX}${text}`, defaultMessage: text }, values),
+    [intl]);
+}
 
 export const useStyles = makeStyles((theme) => ({
   page: theme.page,
@@ -27,11 +42,12 @@ export function Section({
   title, subtitle, back, actions, className, children,
 }) {
   const classes = useStyles();
+  const t = useT();
   return <Paper className={`${classes.paper} ${className || ''}`}>
     <Grid container alignItems="center" className={classes.header}>
       <Grid item xs={8}>
         <Grid container alignItems="center">
-          {back && <Grid item><IconButton aria-label="Back" onClick={back}><ChevronLeft /></IconButton></Grid>}
+          {back && <Grid item><IconButton aria-label={t('Back')} onClick={back}><ChevronLeft /></IconButton></Grid>}
           <Grid item className={back ? undefined : classes.headerTitle}>
             <Typography variant="h6">{title}</Typography>
             {subtitle && <Typography variant="body2" color="textSecondary">{subtitle}</Typography>}
@@ -64,8 +80,9 @@ export const STATUS = {
 };
 
 export function StatusChip({ status, label }) {
+  const t = useT();
   const known = STATUS[status || 'NONE'] || { label: status, background: '#eceff1' };
-  return <Chip size="small" label={label || known.label} style={{ background: known.background }} />;
+  return <Chip size="small" label={label || t(known.label)} style={{ background: known.background }} />;
 }
 
 export const STEPS = [
@@ -77,11 +94,12 @@ export const STEPS = [
 
 /** Where a subproject is in its flow; `step` is 1-4 as the backend counts it. */
 export function FlowStepper({ step, captions = [] }) {
+  const t = useT();
   return <Stepper activeStep={step - 1} alternativeLabel style={{ padding: '16px 0 8px' }}>
     {STEPS.map((item, index) => <Step key={item.key} completed={index < step - 1}>
       <StepLabel optional={captions[index]
         ? <Typography variant="caption" color="textSecondary" display="block" align="center">{captions[index]}</Typography>
-        : undefined}>{item.label}</StepLabel>
+        : undefined}>{t(item.label)}</StepLabel>
     </Step>)}
   </Stepper>;
 }
@@ -92,7 +110,6 @@ export const formatDateTime = (iso) => (iso ? new Date(iso).toLocaleString(undef
 export const formatPeriod = (start, end) => `${formatDate(start)} – ${formatDate(end)}`;
 export const formatMonth = (year, month) => new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 export const formatMoney = (value) => (value == null || value === '' ? '' : Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }));
-export const plural = (count, word, many = `${word}s`) => `${Number(count || 0).toLocaleString()} ${count === 1 ? word : many}`;
 export const personName = (person) => [person.first_name, person.last_name].filter(Boolean).join(' ');
 
 /** The backend refuses with a Python list as the message: ['Household X must ...']. */
@@ -101,6 +118,7 @@ export function pwpMessage(message) {
   return match ? match[2].replace(/\\(['"])/g, '$1') : message;
 }
 
+/** A page's confirmation and its error; errors from the server keep the server's wording. */
 export function Notice({ error, notice }) {
   return <>
     {notice && <Typography role="status" color="primary" gutterBottom>{notice}</Typography>}
@@ -110,9 +128,12 @@ export function Notice({ error, notice }) {
 
 /** The latest return comment for an object, shown above its form so the maker fixes what was asked. */
 export function ReturnedNote({ event }) {
+  const t = useT();
   if (!event) return null;
   return <Paper variant="outlined" style={{ padding: 12, margin: '0 0 16px', borderColor: '#f57c00' }}>
-    <Typography variant="body2"><strong>Returned by {event.by}</strong> on {formatDateTime(event.at)}:</Typography>
+    <Typography variant="body2">
+      {t('Returned by {by} on {when}:', { by: <strong key="by">{event.by}</strong>, when: formatDateTime(event.at) })}
+    </Typography>
     <Typography variant="body2" style={{ whiteSpace: 'pre-wrap' }}>{event.comment}</Typography>
   </Paper>;
 }
@@ -125,6 +146,7 @@ export function signatures(review) {
 
 /** The steps of a review in order: signed (with who), current, still to come. */
 export function ReviewSteps({ review }) {
+  const t = useT();
   if (!review?.steps?.length) return null;
   return <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: '4px 0 12px' }}>
     {review.steps.map((step, index) => {
@@ -134,7 +156,7 @@ export function ReviewSteps({ review }) {
         {index > 0 && <Typography variant="caption" color="textSecondary">→</Typography>}
         <Chip size="small" variant={done || current ? 'default' : 'outlined'}
           style={{ background: done ? '#e8f5e9' : current ? '#fff3e0' : undefined }}
-          label={done ? `${step.label} ✓ ${step.by || ''}` : current ? `${step.label} · now` : step.label} />
+          label={done ? `${step.label} ✓ ${step.by || ''}` : current ? t('{step} · now', { step: step.label }) : step.label} />
       </React.Fragment>;
     })}
   </div>;
@@ -148,6 +170,7 @@ export function ReviewSteps({ review }) {
 export function ReviewActions({
   review, what, busy, onDecide,
 }) {
+  const t = useT();
   const [returning, setReturning] = useState(false);
   const [comment, setComment] = useState('');
   if (!review?.current) return null;
@@ -161,21 +184,21 @@ export function ReviewActions({
     {!review.can_decide && <Typography variant="body2" color="textSecondary">{review.why_not}</Typography>}
     {review.can_decide && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
       <Button variant="contained" color="primary" disabled={busy} onClick={() => decide('APPROVED')}>
-        Approve · {step}
+        {t('Approve · {step}', { step })}
       </Button>
-      <Button variant="outlined" disabled={busy} onClick={() => setReturning(true)}>Return for correction</Button>
+      <Button variant="outlined" disabled={busy} onClick={() => setReturning(true)}>{t('Return for correction')}</Button>
     </div>}
     <Dialog open={returning} onClose={() => setReturning(false)} fullWidth maxWidth="sm">
-      <DialogTitle>Return the {what}</DialogTitle>
+      <DialogTitle>{t('Return for correction')}: {what}</DialogTitle>
       <DialogContent>
-        <DialogContentText>Explain what must be corrected. The {what} goes back to whoever sent it.</DialogContentText>
-        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label="Comments" value={comment}
+        <DialogContentText>{t('Explain what must be corrected. It goes back to whoever sent it.')}</DialogContentText>
+        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label={t('Comments')} value={comment}
           onChange={(event) => setComment(event.target.value)} />
       </DialogContent>
       <DialogActions>
-        <Button onClick={() => setReturning(false)}>Cancel</Button>
+        <Button onClick={() => setReturning(false)}>{t('Cancel')}</Button>
         <Button color="primary" variant="contained" disabled={busy || !comment.trim()} onClick={() => decide('RETURNED')}>
-          Return
+          {t('Return')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -186,11 +209,12 @@ export function ReviewActions({
 export function Confirm({
   open, title, children, confirm, onCancel, onConfirm, busy,
 }) {
+  const t = useT();
   return <Dialog open={open} onClose={onCancel}>
     <DialogTitle>{title}</DialogTitle>
     <DialogContent><DialogContentText component="div">{children}</DialogContentText></DialogContent>
     <DialogActions>
-      <Button onClick={onCancel}>Cancel</Button>
+      <Button onClick={onCancel}>{t('Cancel')}</Button>
       <Button color="primary" variant="contained" disabled={busy} onClick={onConfirm}>{confirm}</Button>
     </DialogActions>
   </Dialog>;
@@ -208,17 +232,20 @@ const ACTIONS = {
 
 /** What happened to a subproject, its participant list or its muster rolls, newest first. */
 export function EventHistory({ events }) {
-  if (!events.length) return <Typography color="textSecondary">Nothing recorded yet.</Typography>;
+  const t = useT();
+  if (!events.length) return <Typography color="textSecondary">{t('Nothing recorded yet.')}</Typography>;
+  // the backend names the record in English: "Subproject", "Participant list", "Muster roll 2026-11"
+  const object = (name) => name.replace(/^(Subproject|Participant list|Muster roll)/, (word) => t(word));
   return <Table size="small">
     <TableHead><TableRow>
-      <TableCell>When</TableCell><TableCell>What</TableCell><TableCell>Action</TableCell><TableCell>Result</TableCell>
-      <TableCell>By</TableCell><TableCell>Comment</TableCell>
+      <TableCell>{t('When')}</TableCell><TableCell>{t('What')}</TableCell><TableCell>{t('Action')}</TableCell>
+      <TableCell>{t('Result')}</TableCell><TableCell>{t('By')}</TableCell><TableCell>{t('Comment')}</TableCell>
     </TableRow></TableHead>
     <TableBody>
       {events.map((event) => <TableRow key={event.id}>
         <TableCell style={{ whiteSpace: 'nowrap' }}>{formatDateTime(event.at)}</TableCell>
-        <TableCell>{event.object}</TableCell>
-        <TableCell>{ACTIONS[event.action] || event.action}</TableCell>
+        <TableCell>{object(event.object || '')}</TableCell>
+        <TableCell>{ACTIONS[event.action] ? t(ACTIONS[event.action]) : event.action}</TableCell>
         <TableCell>{event.to_status ? <StatusChip status={event.to_status} /> : '—'}</TableCell>
         <TableCell>{event.by}</TableCell>
         <TableCell style={{ whiteSpace: 'pre-wrap' }}>{event.comment || '—'}</TableCell>
@@ -242,15 +269,18 @@ export function EmptyState({
 }
 
 /** The bar above a table while rows are ticked: how many, clear, and the bulk actions. */
-export function SelectionBar({ count, noun, onClear, children }) {
+export function SelectionBar({
+  count, label, onClear, children,
+}) {
+  const t = useT();
   if (!count) return null;
   return <Paper variant="outlined" role="status" style={{
     display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12,
     padding: '6px 12px', margin: '0 0 12px', background: '#e3f2fd', borderColor: '#90caf9',
   }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <Typography variant="body2"><strong>{plural(count, noun)} selected</strong></Typography>
-      <Button size="small" color="primary" onClick={onClear}>Clear selection</Button>
+      <Typography variant="body2"><strong>{label}</strong></Typography>
+      <Button size="small" color="primary" onClick={onClear}>{t('Clear selection')}</Button>
     </div>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{children}</div>
   </Paper>;

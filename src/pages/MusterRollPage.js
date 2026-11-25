@@ -10,7 +10,7 @@ import {
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
   Confirm, EventHistory, Fact, Notice, ReturnedNote, ReviewActions, Section, StatusChip, formatMoney, signatures,
-  formatMonth, personName, plural, pwpMessage, useStyles,
+  formatMonth, personName, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
 import { ROUTE_MUSTER_ROLLS, ROUTE_REF_SUBPROJECT } from '../constants';
 
@@ -32,14 +32,16 @@ const shortDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString
 const openDay = (muster) => (muster.days.find((day) => day.status !== 'COMPLETED') || muster.days[muster.days.length - 1]).number;
 
 function DayChips({ muster, selected, onSelect }) {
+  const t = useT();
   const firstOpen = muster.days.find((day) => day.status !== 'COMPLETED')?.number ?? Infinity;
-  return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }} role="tablist" aria-label="Working days">
+  return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }} role="tablist" aria-label={t('Working days')}>
     {muster.days.map((day) => {
       const locked = day.number > firstOpen;
       const done = day.status === 'COMPLETED';
-      const label = `Day ${day.number}${day.date ? ` · ${shortDate(day.date)}` : ''}`;
-      return <Tooltip key={day.number} title={locked ? `Complete Day ${firstOpen} first`
-        : done ? `${day.present} present, ${day.absent} absent` : day.status === 'CAPTURED' ? 'In progress' : 'Not started'}>
+      const label = `${t('Day {number}', { number: day.number })}${day.date ? ` · ${shortDate(day.date)}` : ''}`;
+      return <Tooltip key={day.number} title={locked ? t('Complete Day {number} first', { number: firstOpen })
+        : done ? t('{present} present, {absent} absent', { present: day.present, absent: day.absent })
+          : day.status === 'CAPTURED' ? t('In progress') : t('Not started')}>
         <span><Chip size="small" clickable={!locked} disabled={locked} label={label} role="tab"
           aria-selected={selected === day.number} onClick={() => !locked && onSelect(day.number)}
           color={selected === day.number ? 'primary' : 'default'}
@@ -56,6 +58,7 @@ function DayChips({ muster, selected, onSelect }) {
 function DailyAttendance({
   request, muster, onChanged,
 }) {
+  const t = useT();
   const [selected, setSelected] = useState(() => openDay(muster));
   const day = muster.days.find((item) => item.number === selected);
   const [workDate, setWorkDate] = useState('');
@@ -104,7 +107,9 @@ function DailyAttendance({
         },
       });
       const next = complete && selected < muster.maximum_days ? selected + 1 : selected;
-      setNotice(complete ? `Day ${selected} completed.${next !== selected ? ` Day ${next} is open.` : ''}` : `Day ${selected} saved as in progress.`);
+      setNotice(complete
+        ? `${t('Day {number} completed.', { number: selected })}${next !== selected ? ` ${t('Day {number} is open.', { number: next })}` : ''}`
+        : t('Day {number} saved as in progress.', { number: selected }));
       await onChanged();
       setSelected(next);
     } catch (failure) {
@@ -119,19 +124,21 @@ function DailyAttendance({
     return next;
   });
 
-  if (!muster.households.length) return <Typography color="textSecondary">The participant list has no active households.</Typography>;
+  if (!muster.households.length) return <Typography color="textSecondary">{t('The participant list has no active households.')}</Typography>;
   return <>
     <DayChips muster={muster} selected={selected} onSelect={(number) => { setNotice(''); setSelected(number); }} />
     <Grid container spacing={2} alignItems="center">
       <Grid item>
-        <TextField type="date" variant="outlined" margin="dense" label={`Date of Day ${selected}`} value={workDate}
+        <TextField type="date" variant="outlined" margin="dense" label={t('Date of Day {number}', { number: selected })} value={workDate}
           InputLabelProps={{ shrink: true }} inputProps={{ min: minDate, max: maxDate }} disabled={!editable}
           onChange={(event) => setWorkDate(event.target.value)} />
       </Grid>
       <Grid item>
         <Typography variant="body2" color="textSecondary">
-          {day?.status === 'COMPLETED' ? 'Completed' : day?.status === 'CAPTURED' ? 'In progress' : 'Not started'}
-          {' · '}{recordedCount} of {plural(households.length, 'household')} recorded · {presentCount} present
+          {day?.status === 'COMPLETED' ? t('Completed') : day?.status === 'CAPTURED' ? t('In progress') : t('Not started')}
+          {' · '}{t('{recorded} of {count, plural, one {# household} other {# households}} recorded · {present} present', {
+            recorded: recordedCount, count: households.length, present: presentCount,
+          })}
         </Typography>
       </Grid>
     </Grid>
@@ -139,7 +146,8 @@ function DailyAttendance({
     <div style={{ overflowX: 'auto', marginTop: 8 }}>
       <Table size="small">
         <TableHead><TableRow>
-          <TableCell>Household</TableCell><TableCell>Who worked</TableCell><TableCell style={{ width: 260 }}>Remarks</TableCell>
+          <TableCell>{t('Household')}</TableCell><TableCell>{t('Who worked')}</TableCell>
+          <TableCell style={{ width: 260 }}>{t('Remarks')}</TableCell>
         </TableRow></TableHead>
         <TableBody>
           {households.map((household) => {
@@ -158,15 +166,17 @@ function DailyAttendance({
                     return <FormControlLabel key={member.id} value={member.id} disabled={!editable || (full && !mine)}
                       control={<Radio color="primary" size="small" />}
                       label={<span>{personName(member)}<Typography component="span" variant="caption" color="textSecondary">
-                        {' '}({member.days_month}/{muster.maximum_monthly_days} this month{full && !mine ? ', limit reached' : ''})
+                        {' '}({full && !mine
+                          ? t('{done}/{limit} this month, limit reached', { done: member.days_month, limit: muster.maximum_monthly_days })
+                          : t('{done}/{limit} this month', { done: member.days_month, limit: muster.maximum_monthly_days })})
                       </Typography></span>} />;
                   })}
-                  <FormControlLabel value={ABSENT} disabled={!editable} control={<Radio size="small" />} label="Absent" />
+                  <FormControlLabel value={ABSENT} disabled={!editable} control={<Radio size="small" />} label={t('Absent')} />
                 </RadioGroup>
               </TableCell>
               <TableCell>
-                <TextField fullWidth size="small" placeholder="Optional" value={entry.remarks || ''} disabled={!editable}
-                  inputProps={{ maxLength: 1000, 'aria-label': `Remarks for ${household.code}` }}
+                <TextField fullWidth size="small" placeholder={t('Optional')} value={entry.remarks || ''} disabled={!editable}
+                  inputProps={{ maxLength: 1000, 'aria-label': t('Remarks for {code}', { code: household.code }) }}
                   onChange={(event) => set(household.enrollment_id, { remarks: event.target.value })} />
               </TableCell>
             </TableRow>;
@@ -177,7 +187,7 @@ function DailyAttendance({
               <Typography variant="caption" color="textSecondary">{household.place?.[0]}</Typography>
             </TableCell>
             <TableCell colSpan={2}>
-              <Typography variant="body2" color="textSecondary">No participant of this household works on this date.</Typography>
+              <Typography variant="body2" color="textSecondary">{t('No participant of this household works on this date.')}</Typography>
             </TableCell>
           </TableRow>)}
         </TableBody>
@@ -187,38 +197,40 @@ function DailyAttendance({
       display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12,
       padding: '8px 16px', marginTop: 16, background: 'rgba(0,0,0,0.02)',
     }}>
-      <Button disabled={busy || recordedCount === households.length} onClick={markRestAbsent}>Mark the rest absent</Button>
+      <Button disabled={busy || recordedCount === households.length} onClick={markRestAbsent}>{t('Mark the rest absent')}</Button>
       <div style={{ display: 'flex', gap: 8 }}>
         <Button variant="outlined" color="primary" disabled={busy || !workDate || !recordedCount} onClick={() => save(false)}>
-          Save progress
+          {t('Save progress')}
         </Button>
         <Button variant="contained" color="primary" disabled={busy || !workDate || recordedCount < households.length}
-          onClick={() => save(true)}>{day?.status === 'COMPLETED' ? `Save Day ${selected}` : `Complete Day ${selected}`}</Button>
+          onClick={() => save(true)}>{day?.status === 'COMPLETED' ? t('Save Day {number}', { number: selected })
+            : t('Complete Day {number}', { number: selected })}</Button>
       </div>
     </Paper>}
     {!editable && OPEN.includes(muster.status) && !muster.permissions.capture && <Typography color="textSecondary" style={{ marginTop: 12 }}>
-      Waiting for a facilitator to record attendance.
+      {t('Waiting for a facilitator to record attendance.')}
     </Typography>}
   </>;
 }
 
 /** Every listed member against every day: who worked when, and what it comes to. */
 function AttendanceGrid({ muster }) {
+  const t = useT();
   const byDate = useMemo(() => {
     const result = {};
     muster.attendance.forEach((record) => { result[`${record.date}|${record.enrollment_id}`] = record; });
     return result;
   }, [muster]);
   const days = muster.days.filter((day) => day.date);
-  if (!days.length) return <Typography color="textSecondary">No day recorded yet.</Typography>;
+  if (!days.length) return <Typography color="textSecondary">{t('No day recorded yet.')}</Typography>;
   return <div style={{ overflowX: 'auto' }}>
     <Table size="small">
       <TableHead><TableRow>
-        <TableCell>Household</TableCell><TableCell>Member</TableCell>
+        <TableCell>{t('Household')}</TableCell><TableCell>{t('Member')}</TableCell>
         {days.map((day) => <TableCell key={day.number} align="center" style={{ whiteSpace: 'nowrap' }}>
-          D{day.number}<Typography variant="caption" display="block" color="textSecondary">{shortDate(day.date)}</Typography>
+          {t('D{number}', { number: day.number })}<Typography variant="caption" display="block" color="textSecondary">{shortDate(day.date)}</Typography>
         </TableCell>)}
-        <TableCell align="right">Days</TableCell><TableCell align="right">TZS</TableCell>
+        <TableCell align="right">{t('Days')}</TableCell><TableCell align="right">TZS</TableCell>
       </TableRow></TableHead>
       <TableBody>
         {muster.households.flatMap((household) => household.members.map((member, index) => {
@@ -238,13 +250,14 @@ function AttendanceGrid({ muster }) {
         }))}
       </TableBody>
     </Table>
-    <Typography variant="caption" color="textSecondary">✓ worked · – household absent · hover a mark to see remarks</Typography>
+    <Typography variant="caption" color="textSecondary">{t('✓ worked · – household absent · hover a mark to see remarks')}</Typography>
   </div>;
 }
 
 function ReviewAndPayroll({
   request, muster, onChanged, openPayrolls,
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -263,7 +276,7 @@ function ReviewAndPayroll({
   };
   const remaining = muster.maximum_days - muster.completed_days;
   const returned = muster.status === 'RETURNED' ? muster.events.find((event) => event.to_status === 'RETURNED') : null;
-  const period = `${muster.region?.name || 'region'} ${formatMonth(muster.year, muster.month)}`;
+  const period = `${muster.region?.name || t('region')} ${formatMonth(muster.year, muster.month)}`;
 
   return <>
     <Notice error={error} notice={notice} />
@@ -271,45 +284,45 @@ function ReviewAndPayroll({
       <ReturnedNote event={returned} />
       <Typography variant="body2" gutterBottom>
         {remaining > 0
-          ? `${plural(remaining, 'working day')} still to complete before the muster roll can be submitted.`
-          : 'Every working day is completed. Submit the muster roll for review.'}
+          ? t('{count, plural, one {# working day} other {# working days}} still to complete before the muster roll can be submitted.', { count: remaining })
+          : t('Every working day is completed. Submit the muster roll for review.')}
       </Typography>
       {muster.permissions.capture && <Button variant="contained" color="primary" disabled={busy || remaining > 0}
-        onClick={() => setConfirming(true)}>Submit for approval</Button>}
+        onClick={() => setConfirming(true)}>{t('Submit for approval')}</Button>}
     </>}
-    {muster.status === 'IN_REVIEW' && <ReviewActions review={muster.review} what="muster roll" busy={busy}
+    {muster.status === 'IN_REVIEW' && <ReviewActions review={muster.review} what={t('muster roll')} busy={busy}
       onDecide={(decision, comment) => act('review_muster', { decision, comment },
-        decision === 'APPROVED' ? `${muster.review.current.label} approved.` : 'The muster roll was returned for correction.')} />}
+        decision === 'APPROVED' ? t('{step} approved.', { step: muster.review.current.label })
+          : t('The muster roll was returned for correction.'))} />}
     {muster.status === 'APPROVED' && <>
       <Typography variant="body2" gutterBottom>
-        Approved ({signatures(muster.review) || 'review complete'}). Attendance is locked.
+        {t('Approved ({signatures}). Attendance is locked.', { signatures: signatures(muster.review) || t('review complete') })}
       </Typography>
       <Paper variant="outlined" style={{ padding: 12, marginTop: 8 }}>
         {muster.payroll ? <>
-          <Typography variant="body2"><strong>Payroll:</strong> {muster.payroll.name} · {muster.payroll.status}</Typography>
+          <Typography variant="body2"><strong>{t('Payroll')}:</strong> {muster.payroll.name} · {muster.payroll.status}</Typography>
           <Typography variant="caption" color="textSecondary">
-            It pays this muster roll with every other {period} muster roll of the programme. Continue under Payments for
-            its approval, payment and reconciliation.
+            {t('It pays this muster roll with every other {period} muster roll of the programme. Continue under Payments for its approval, payment and reconciliation.', { period })}
           </Typography>
         </> : <>
           <Typography variant="body2">
-            This muster roll will be paid in the <strong>{period}</strong> payroll, with every other muster roll of the
-            programme in that region and month, once they are all approved: TZS {formatMoney(muster.amount)} from this roll.
+            {t('This muster roll will be paid in the {period} payroll, with every other muster roll of the programme in that region and month, once they are all approved: TZS {amount} from this roll.', { period, amount: formatMoney(muster.amount) })}
           </Typography>
-          <Button size="small" color="primary" style={{ marginTop: 4 }} onClick={openPayrolls}>Open payrolls</Button>
+          <Button size="small" color="primary" style={{ marginTop: 4 }} onClick={openPayrolls}>{t('Open payrolls')}</Button>
         </>}
       </Paper>
     </>}
-    <Confirm open={confirming} title="Submit the muster roll for approval?" confirm="Submit for approval"
+    <Confirm open={confirming} title={t('Submit the muster roll for approval?')} confirm={t('Submit for approval')}
       busy={busy} onCancel={() => setConfirming(false)}
-      onConfirm={async () => { setConfirming(false); await act('submit_muster', {}, 'The muster roll was sent for review.'); }}>
-      Attendance is locked while it is reviewed.
+      onConfirm={async () => { setConfirming(false); await act('submit_muster', {}, t('The muster roll was sent for review.')); }}>
+      {t('Attendance is locked while it is reviewed.')}
     </Confirm>
   </>;
 }
 
 export default function MusterRollPage({ match }) {
   const classes = useStyles();
+  const t = useT();
   const request = usePwpRequest('PWP_MUSTER');
   const modulesManager = useModulesManager();
   const history = useHistory();
@@ -327,34 +340,34 @@ export default function MusterRollPage({ match }) {
   const current = tab || (muster && (OPEN.includes(muster.status) ? 'days' : 'review')) || 'days';
 
   return <div className={classes.page}>
-    <Helmet title={muster ? `Muster roll ${formatMonth(muster.year, muster.month)}` : 'Muster roll'} />
-    {error && <Section title="Muster roll" back={back}><Typography role="alert" color="error">{error}</Typography></Section>}
+    <Helmet title={muster ? `${t('Muster roll')} ${formatMonth(muster.year, muster.month)}` : t('Muster roll')} />
+    {error && <Section title={t('Muster roll')} back={back}><Typography role="alert" color="error">{error}</Typography></Section>}
     {!error && !muster && <CircularProgress size={24} style={{ margin: 24 }} />}
     {muster && <>
-      <Section title={`Muster roll · ${muster.programme_month ? `Month ${muster.programme_month} · ` : ''}${formatMonth(muster.year, muster.month)}`}
+      <Section title={`${t('Muster roll')} · ${muster.programme_month ? `${t('Month {number}', { number: muster.programme_month })} · ` : ''}${formatMonth(muster.year, muster.month)}`}
         subtitle={`${muster.spd.name} · ${muster.spd.programme.code} · ${muster.spd.place.slice(0, 2).join(', ')}`} back={back}>
         <Grid container spacing={2}>
-          <Fact label="Status" md={3}><StatusChip status={muster.status} /></Fact>
-          <Fact label="Working days" md={3}>
-            {muster.completed_days} of {muster.maximum_days} completed
+          <Fact label={t('Status')} md={3}><StatusChip status={muster.status} /></Fact>
+          <Fact label={t('Working days')} md={3}>
+            {t('{done} of {total} completed', { done: muster.completed_days, total: muster.maximum_days })}
             <LinearProgress variant="determinate" value={(100 * muster.completed_days) / muster.maximum_days}
               style={{ marginTop: 6, maxWidth: 220 }} />
           </Fact>
-          <Fact label="Present days · amount" md={3}>
+          <Fact label={t('Present days · amount')} md={3}>
             {muster.present_days.toLocaleString()} · TZS {formatMoney(muster.amount)}
           </Fact>
-          <Fact label="Daily wage · limits per member" md={3}>
-            TZS {formatMoney(muster.daily_wage)} · {muster.maximum_monthly_days} days a month, {muster.maximum_total_days} in all
+          <Fact label={t('Daily wage · limits per member')} md={3}>
+            TZS {formatMoney(muster.daily_wage)} · {t('{month} days a month, {total} in all', { month: muster.maximum_monthly_days, total: muster.maximum_total_days })}
           </Fact>
         </Grid>
       </Section>
       <Paper className={classes.paper}>
         <Tabs value={current} onChange={(_, next) => setTab(next)} indicatorColor="primary" textColor="primary"
           style={{ borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
-          <Tab value="days" label="Daily attendance" />
-          <Tab value="grid" label="Attendance grid" />
-          <Tab value="review" label="Review & payroll" />
-          <Tab value="history" label="History" />
+          <Tab value="days" label={t('Daily attendance')} />
+          <Tab value="grid" label={t('Attendance grid')} />
+          <Tab value="review" label={t('Review & payroll')} />
+          <Tab value="history" label={t('History')} />
         </Tabs>
         <div className={classes.body}>
           {current === 'days' && <DailyAttendance request={request} muster={muster} onChanged={load} />}

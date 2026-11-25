@@ -10,8 +10,8 @@ import {
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatDateTime, plural, pwpMessage, useSelection,
-  useStyles,
+  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatDateTime, pwpMessage, useSelection,
+  useStyles, useT,
 } from '../components/pwpUi';
 
 /*
@@ -30,15 +30,16 @@ const OUTCOME = {
   APPROVED: 'Approved', RETURNED: 'Returned', WITHDRAWN: 'Withdrawn', PENDING: 'Awaiting review',
 };
 const FIELDS = [['code', 'Code'], ['name', 'Name'], ['description', 'Description'], ['is_active', 'Status']];
-const show = (key, value) => (key === 'is_active' ? (value ? 'Active' : 'Inactive') : value || '—');
-const title = (change) => (change.kind === 'NEW'
-  ? `New sector: ${change.proposed.code} · ${change.proposed.name}`
-  : `Change to ${change.previous.name}`);
+const show = (t, key, value) => (key === 'is_active' ? t(value ? 'Active' : 'Inactive') : value || '—');
+const title = (t, change) => (change.kind === 'NEW'
+  ? t('New sector: {code} · {name}', { code: change.proposed.code, name: change.proposed.name })
+  : t('Change to {name}', { name: change.previous.name }));
 
 /** Propose a new sector, or a change to one; it goes to review. */
 function ProposeDialog({
   request, sector, onClose, onDone,
 }) {
+  const t = useT();
   const [values, setValues] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -59,47 +60,47 @@ function ProposeDialog({
           is_active: values.is_active, note: values.note,
         },
       });
-      onDone('The proposal was submitted. The sector list changes once another user approves it.');
+      onDone(t('The proposal was submitted. The sector list changes once another user approves it.'));
     } catch (failure) {
       setError(pwpMessage(failure.message));
     } finally { setBusy(false); }
   };
   return <Dialog open={!!sector} onClose={onClose} fullWidth maxWidth="sm">
-    <DialogTitle>{sector?.id ? `Propose a change to ${sector.name}` : 'Propose a new sector'}</DialogTitle>
+    <DialogTitle>{sector?.id ? t('Propose a change to {name}', { name: sector.name }) : t('Propose a new sector')}</DialogTitle>
     <DialogContent>
-      <DialogContentText>Another user must approve it before it takes effect.</DialogContentText>
+      <DialogContentText>{t('Another user must approve it before it takes effect.')}</DialogContentText>
       <Grid container spacing={1}>
         <Grid item xs={12} md={4}>
-          <TextField fullWidth variant="outlined" margin="dense" label="Code" value={values.code}
+          <TextField fullWidth variant="outlined" margin="dense" label={t('Code')} value={values.code}
             InputLabelProps={{ shrink: true }} inputProps={{ maxLength: 32, style: { textTransform: 'uppercase' } }}
             onChange={set('code')} placeholder="ROADS" />
         </Grid>
         <Grid item xs={12} md={8}>
-          <TextField fullWidth variant="outlined" margin="dense" label="Name" value={values.name}
-            InputLabelProps={{ shrink: true }} inputProps={{ maxLength: 100 }} onChange={set('name')} placeholder="Roads" />
+          <TextField fullWidth variant="outlined" margin="dense" label={t('Name')} value={values.name}
+            InputLabelProps={{ shrink: true }} inputProps={{ maxLength: 100 }} onChange={set('name')} placeholder={t('Roads')} />
         </Grid>
         <Grid item xs={12}>
-          <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label="Description (optional)"
+          <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Description (optional)')}
             value={values.description} InputLabelProps={{ shrink: true }} onChange={set('description')} />
         </Grid>
         {sector?.id && <Grid item xs={12}>
-          <FormControlLabel label="Active: can be chosen for new subprojects"
+          <FormControlLabel label={t('Active: can be chosen for new subprojects')}
             control={<Switch color="primary" checked={!!values.is_active}
               onChange={(event) => setValues({ ...values, is_active: event.target.checked })} />} />
         </Grid>}
         <Grid item xs={12}>
-          <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label="Note for the reviewer (optional)"
+          <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Note for the reviewer (optional)')}
             value={values.note} InputLabelProps={{ shrink: true }} onChange={set('note')} />
         </Grid>
       </Grid>
-      {unchanged && <Typography variant="caption" color="textSecondary">Change at least one value.</Typography>}
+      {unchanged && <Typography variant="caption" color="textSecondary">{t('Change at least one value.')}</Typography>}
       {error && <Typography role="alert" color="error">{error}</Typography>}
     </DialogContent>
     <DialogActions>
-      <Button onClick={onClose}>Cancel</Button>
+      <Button onClick={onClose}>{t('Cancel')}</Button>
       <Button color="primary" variant="contained" onClick={submit}
         disabled={busy || unchanged || !values.code.trim() || !values.name.trim()}>
-        {busy ? 'Submitting…' : 'Submit for review'}
+        {busy ? t('Submitting…') : t('Submit for review')}
       </Button>
     </DialogActions>
   </Dialog>;
@@ -109,6 +110,7 @@ function ProposeDialog({
 function PendingChange({
   request, change, permissions, onDone,
 }) {
+  const t = useT();
   const [returning, setReturning] = useState(false);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
@@ -125,25 +127,25 @@ function PendingChange({
   };
   return <Paper variant="outlined" style={{ padding: 16, marginBottom: 12 }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-      <Typography variant="subtitle1">{title(change)}</Typography>
-      <StatusChip status="PAA_REVIEW" label="Awaiting review" />
+      <Typography variant="subtitle1">{title(t, change)}</Typography>
+      <StatusChip status="PAA_REVIEW" label={t('Awaiting review')} />
     </div>
     <Typography variant="body2" color="textSecondary" gutterBottom>
-      Proposed by {change.submitted_by} on {formatDateTime(change.submitted_at)}.
+      {t('Proposed by {by} on {when}.', { by: change.submitted_by, when: formatDateTime(change.submitted_at) })}
     </Typography>
     {change.note && <Typography variant="body2" style={{ whiteSpace: 'pre-wrap', margin: '4px 0 8px' }}>“{change.note}”</Typography>}
     <Table size="small" style={{ maxWidth: 720 }}>
       <TableHead><TableRow>
-        <TableCell>Field</TableCell>{change.previous && <TableCell>Now</TableCell>}<TableCell>Proposed</TableCell>
+        <TableCell>{t('Field')}</TableCell>{change.previous && <TableCell>{t('Now')}</TableCell>}<TableCell>{t('Proposed')}</TableCell>
       </TableRow></TableHead>
       <TableBody>
         {FIELDS.map(([key, label]) => {
           const changed = change.previous && change.previous[key] !== change.proposed[key];
           return <TableRow key={key}>
-            <TableCell>{label}</TableCell>
-            {change.previous && <TableCell>{show(key, change.previous[key])}</TableCell>}
+            <TableCell>{t(label)}</TableCell>
+            {change.previous && <TableCell>{show(t, key, change.previous[key])}</TableCell>}
             <TableCell style={changed ? { fontWeight: 600, background: '#fff8e1' } : undefined}>
-              {show(key, change.proposed[key])}
+              {show(t, key, change.proposed[key])}
             </TableCell>
           </TableRow>;
         })}
@@ -153,33 +155,33 @@ function PendingChange({
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 16, flexWrap: 'wrap' }}>
       {permissions.review && !change.own && <>
         <Button variant="contained" color="primary" disabled={busy}
-          onClick={() => act('review_sector_change', { decision: 'APPROVED' }, 'The change was approved and is now in effect.')}>
-          Approve
+          onClick={() => act('review_sector_change', { decision: 'APPROVED' }, t('The change was approved and is now in effect.'))}>
+          {t('Approve')}
         </Button>
-        <Button variant="outlined" disabled={busy} onClick={() => setReturning(true)}>Return with comments</Button>
+        <Button variant="outlined" disabled={busy} onClick={() => setReturning(true)}>{t('Return with comments')}</Button>
       </>}
       {change.own && <>
         <Button variant="outlined" disabled={busy}
-          onClick={() => act('withdraw_sector_change', {}, 'The proposal was withdrawn.')}>Withdraw</Button>
-        <Typography variant="body2" color="textSecondary">You proposed this change, so another user must review it.</Typography>
+          onClick={() => act('withdraw_sector_change', {}, t('The proposal was withdrawn.'))}>{t('Withdraw')}</Button>
+        <Typography variant="body2" color="textSecondary">{t('You proposed this change, so another user must review it.')}</Typography>
       </>}
       {!permissions.review && !change.own && <Typography variant="body2" color="textSecondary">
-        A user with the right to approve sector changes must review it.
+        {t('A user with the right to approve sector changes must review it.')}
       </Typography>}
     </div>
     <Dialog open={returning} onClose={() => setReturning(false)} fullWidth maxWidth="sm">
-      <DialogTitle>Return the proposal</DialogTitle>
+      <DialogTitle>{t('Return the proposal')}</DialogTitle>
       <DialogContent>
-        <DialogContentText>Explain what {change.submitted_by} must change. The sector list stays as it is.</DialogContentText>
-        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label="Comments" value={comment}
+        <DialogContentText>{t('Explain what {name} must change. The sector list stays as it is.', { name: change.submitted_by })}</DialogContentText>
+        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label={t('Comments')} value={comment}
           onChange={(event) => setComment(event.target.value)} />
         {error && <Typography role="alert" color="error">{error}</Typography>}
       </DialogContent>
       <DialogActions>
-        <Button onClick={() => setReturning(false)}>Cancel</Button>
+        <Button onClick={() => setReturning(false)}>{t('Cancel')}</Button>
         <Button color="primary" variant="contained" disabled={busy || !comment.trim()}
-          onClick={() => act('review_sector_change', { decision: 'RETURNED', comment }, 'The proposal was returned to its maker.')}>
-          Return
+          onClick={() => act('review_sector_change', { decision: 'RETURNED', comment }, t('The proposal was returned to its maker.'))}>
+          {t('Return')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -187,27 +189,29 @@ function PendingChange({
 }
 
 function History({ history }) {
+  const t = useT();
   if (!history?.length) {
-    return <EmptyState icon={HistoryIcon} title="No earlier changes">
-      Approved, returned and withdrawn proposals are listed here with who decided and why.
+    return <EmptyState icon={HistoryIcon} title={t('No earlier changes')}>
+      {t('Approved, returned and withdrawn proposals are listed here with who decided and why.')}
     </EmptyState>;
   }
   return <>
     <Table size="small">
       <TableHead><TableRow>
-        <TableCell>Proposed</TableCell><TableCell>Change</TableCell><TableCell>Outcome</TableCell><TableCell>Comments</TableCell>
+        <TableCell>{t('Proposed')}</TableCell><TableCell>{t('Change')}</TableCell><TableCell>{t('Outcome')}</TableCell>
+        <TableCell>{t('Comments')}</TableCell>
       </TableRow></TableHead>
       <TableBody>
         {history.map((change) => <TableRow key={change.id}>
           <TableCell>{change.submitted_by}<Typography variant="caption" color="textSecondary" display="block">
             {formatDateTime(change.submitted_at)}</Typography></TableCell>
-          <TableCell>{title(change)}{change.previous && <Typography variant="caption" color="textSecondary" display="block">
+          <TableCell>{title(t, change)}{change.previous && <Typography variant="caption" color="textSecondary" display="block">
             {FIELDS.filter(([key]) => change.previous[key] !== change.proposed[key])
-              .map(([key, label]) => `${label}: ${show(key, change.previous[key])} → ${show(key, change.proposed[key])}`).join('; ')}
+              .map(([key, label]) => `${t(label)}: ${show(t, key, change.previous[key])} → ${show(t, key, change.proposed[key])}`).join('; ')}
           </Typography>}</TableCell>
-          <TableCell>{OUTCOME[change.status] || change.status}{change.reviewed_by
+          <TableCell>{OUTCOME[change.status] ? t(OUTCOME[change.status]) : change.status}{change.reviewed_by
             && <Typography variant="caption" color="textSecondary" display="block">
-              by {change.reviewed_by}, {formatDateTime(change.reviewed_at)}</Typography>}</TableCell>
+              {t('by {by}, {when}', { by: change.reviewed_by, when: formatDateTime(change.reviewed_at) })}</Typography>}</TableCell>
           <TableCell style={{ whiteSpace: 'pre-wrap' }}>{change.review_comment || change.note || '—'}</TableCell>
         </TableRow>)}
       </TableBody>
@@ -219,12 +223,12 @@ function History({ history }) {
 function BulkStatusDialog({
   request, bulk, onClose, onDone,
 }) {
+  const t = useT();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { setNote(''); setError(''); }, [bulk]);
   if (!bulk) return null;
-  const word = bulk.active ? 'activation' : 'deactivation';
   const submit = async () => {
     setBusy(true); setError('');
     const failed = [];
@@ -245,24 +249,29 @@ function BulkStatusDialog({
     }
     setBusy(false);
     if (failed.length === bulk.sectors.length) { setError(failed.join(' · ')); return; }
-    onDone(`${plural(bulk.sectors.length - failed.length, `${word} proposal`)} submitted for review.`
-      + (failed.length ? ` Not submitted: ${failed.join(' · ')}` : ''));
+    const sent = bulk.sectors.length - failed.length;
+    onDone((bulk.active
+      ? t('{count, plural, one {# activation proposal} other {# activation proposals}} submitted for review.', { count: sent })
+      : t('{count, plural, one {# deactivation proposal} other {# deactivation proposals}} submitted for review.', { count: sent }))
+      + (failed.length ? ` ${t('Not submitted:')} ${failed.join(' · ')}` : ''));
   };
   return <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-    <DialogTitle>Propose {word} of {plural(bulk.sectors.length, 'sector')}</DialogTitle>
+    <DialogTitle>{bulk.active
+      ? t('Propose activation of {count, plural, one {# sector} other {# sectors}}', { count: bulk.sectors.length })
+      : t('Propose deactivation of {count, plural, one {# sector} other {# sectors}}', { count: bulk.sectors.length })}</DialogTitle>
     <DialogContent>
       <DialogContentText>
-        {bulk.sectors.map((sector) => sector.name).join(', ')}. Each becomes a proposal another user must approve;
-        until then the sectors stay as they are.
+        {bulk.sectors.map((sector) => sector.name).join(', ')}.{' '}
+        {t('Each becomes a proposal another user must approve; until then the sectors stay as they are.')}
       </DialogContentText>
-      <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label="Note for the reviewer (optional)"
+      <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Note for the reviewer (optional)')}
         value={note} InputLabelProps={{ shrink: true }} onChange={(event) => setNote(event.target.value)} />
       {error && <Typography role="alert" color="error">{error}</Typography>}
     </DialogContent>
     <DialogActions>
-      <Button onClick={onClose}>Cancel</Button>
+      <Button onClick={onClose}>{t('Cancel')}</Button>
       <Button color="primary" variant="contained" disabled={busy} onClick={submit}>
-        {busy ? 'Submitting…' : 'Submit for review'}
+        {busy ? t('Submitting…') : t('Submit for review')}
       </Button>
     </DialogActions>
   </Dialog>;
@@ -270,6 +279,7 @@ function BulkStatusDialog({
 
 export default function SectorsPage() {
   const classes = useStyles();
+  const t = useT();
   const request = usePwpRequest('PWP_SECTORS');
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
@@ -294,42 +304,41 @@ export default function SectorsPage() {
   const ticked = selectable.filter((id) => selection.has(id)).length;
   const chosen = (state?.sectors || []).filter((sector) => selection.has(sector.id));
   const propose = <Button variant="contained" color="primary" startIcon={<Add />} onClick={() => setProposing({})}>
-    Propose a sector
+    {t('Propose a sector')}
   </Button>;
 
   return <div className={classes.page}>
-    <Helmet title="Sectors" />
-    <Section title="Sectors" subtitle="The sectors subprojects are captured under"
+    <Helmet title={t('Sectors')} />
+    <Section title={t('Sectors')} subtitle={t('The sectors subprojects are captured under')}
       actions={permissions.manage && <Grid item>{propose}</Grid>}>
       <Typography variant="body2" color="textSecondary">
-        Only active sectors can be chosen when a subproject is captured. New sectors and changes take effect once a
-        second user approves them. Deactivate a sector instead of removing it: subprojects already under it keep it.
+        {t('Only active sectors can be chosen when a subproject is captured. New sectors and changes take effect once a second user approves them. Deactivate a sector instead of removing it: subprojects already under it keep it.')}
       </Typography>
     </Section>
     <Paper className={classes.paper}>
       <Tabs value={tab} onChange={(_, next) => { setTab(next); setNotice(''); }} indicatorColor="primary" textColor="primary"
         style={{ borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
-        <Tab value="sectors" label={`Sectors${state ? ` (${state.sectors.length})` : ''}`} />
-        <Tab value="pending" label={`Awaiting review (${pending.length})`} />
-        <Tab value="history" label="Earlier changes" />
+        <Tab value="sectors" label={`${t('Sectors')}${state ? ` (${state.sectors.length})` : ''}`} />
+        <Tab value="pending" label={`${t('Awaiting review')} (${pending.length})`} />
+        <Tab value="history" label={t('Earlier changes')} />
       </Tabs>
       <div className={classes.body}>
         <Notice error={error} notice={notice} />
         {!state && !error && <CircularProgress size={24} />}
-        {state && tab === 'sectors' && !state.sectors.length && <EmptyState icon={Category} title="No sectors yet"
+        {state && tab === 'sectors' && !state.sectors.length && <EmptyState icon={Category} title={t('No sectors yet')}
           action={permissions.manage && propose}>
-          Subprojects are captured under a sector such as Roads, Water or Forestry. Propose the first one; once another
-          user approves it, it can be chosen when capturing a subproject.
+          {t('Subprojects are captured under a sector such as Roads, Water or Forestry. Propose the first one; once another user approves it, it can be chosen when capturing a subproject.')}
         </EmptyState>}
         {state && tab === 'sectors' && !!state.sectors.length && <>
-          {permissions.manage && <SelectionBar count={selection.selected.size} noun="sector" onClear={selection.clear}>
+          {permissions.manage && <SelectionBar count={selection.selected.size} onClear={selection.clear}
+            label={t('{count, plural, one {# sector selected} other {# sectors selected}}', { count: selection.selected.size })}>
             <Button size="small" variant="contained" color="primary" disabled={!chosen.some((sector) => !sector.is_active)}
               onClick={() => setBulk({ active: true, sectors: chosen.filter((sector) => !sector.is_active) })}>
-              Propose activation
+              {t('Propose activation')}
             </Button>
             <Button size="small" variant="contained" color="primary" disabled={!chosen.some((sector) => sector.is_active)}
               onClick={() => setBulk({ active: false, sectors: chosen.filter((sector) => sector.is_active) })}>
-              Propose deactivation
+              {t('Propose deactivation')}
             </Button>
           </SelectionBar>}
           <Table size="small">
@@ -338,20 +347,21 @@ export default function SectorsPage() {
                 <Checkbox color="primary" disabled={!selectable.length}
                   checked={!!selectable.length && ticked === selectable.length}
                   indeterminate={ticked > 0 && ticked < selectable.length}
-                  inputProps={{ 'aria-label': 'Select every sector' }}
+                  inputProps={{ 'aria-label': t('Select every sector') }}
                   onChange={(event) => selection.toggle(selectable, event.target.checked)} />
               </TableCell>}
-              <TableCell>Code</TableCell><TableCell>Name</TableCell><TableCell>Description</TableCell>
-              <TableCell align="right">Subprojects</TableCell><TableCell>Status</TableCell><TableCell>Last changed</TableCell>
+              <TableCell>{t('Code')}</TableCell><TableCell>{t('Name')}</TableCell><TableCell>{t('Description')}</TableCell>
+              <TableCell align="right">{t('Subprojects')}</TableCell><TableCell>{t('Status')}</TableCell>
+              <TableCell>{t('Last changed')}</TableCell>
               {permissions.manage && <TableCell />}
             </TableRow></TableHead>
             <TableBody>
               {state.sectors.map((sector) => <TableRow key={sector.id} hover selected={selection.has(sector.id)}
                 style={{ opacity: sector.is_active ? 1 : 0.6 }}>
                 {permissions.manage && <TableCell padding="checkbox">
-                  <Tooltip title={sector.pending ? 'A change to this sector is awaiting review' : ''}>
+                  <Tooltip title={sector.pending ? t('A change to this sector is awaiting review') : ''}>
                     <span><Checkbox color="primary" disabled={sector.pending} checked={selection.has(sector.id)}
-                      inputProps={{ 'aria-label': `Select ${sector.name}` }}
+                      inputProps={{ 'aria-label': t('Select {name}', { name: sector.name }) }}
                       onChange={(event) => selection.toggle([sector.id], event.target.checked)} /></span>
                   </Tooltip>
                 </TableCell>}
@@ -360,14 +370,14 @@ export default function SectorsPage() {
                 <TableCell>{sector.description || '—'}</TableCell>
                 <TableCell align="right">{sector.used.toLocaleString()}</TableCell>
                 <TableCell>
-                  <StatusChip status={sector.is_active ? 'APPROVED' : 'DRAFT'} label={sector.is_active ? 'Active' : 'Inactive'} />
-                  {sector.pending && <Chip size="small" clickable label="Change awaiting review" onClick={() => setTab('pending')}
+                  <StatusChip status={sector.is_active ? 'APPROVED' : 'DRAFT'} label={t(sector.is_active ? 'Active' : 'Inactive')} />
+                  {sector.pending && <Chip size="small" clickable label={t('Change awaiting review')} onClick={() => setTab('pending')}
                     style={{ background: '#fff3e0', marginLeft: 6 }} />}
                 </TableCell>
                 <TableCell>{formatDate(sector.updated_at)}</TableCell>
                 {permissions.manage && <TableCell align="right">
                   <Button size="small" color="primary" disabled={sector.pending} onClick={() => setProposing(sector)}>
-                    Propose change
+                    {t('Propose change')}
                   </Button>
                 </TableCell>}
               </TableRow>)}
@@ -377,8 +387,8 @@ export default function SectorsPage() {
         {state && tab === 'pending' && (pending.length
           ? pending.map((change) => <PendingChange key={change.id} request={request} change={change}
             permissions={permissions} onDone={(message) => done(message)} />)
-          : <EmptyState icon={DoneAll} title="Nothing is awaiting review">
-            New sectors and changes proposed by settings managers wait here until another user approves or returns them.
+          : <EmptyState icon={DoneAll} title={t('Nothing is awaiting review')}>
+            {t('New sectors and changes proposed by settings managers wait here until another user approves or returns them.')}
           </EmptyState>)}
         {state && tab === 'history' && <History history={state.history} />}
       </div>

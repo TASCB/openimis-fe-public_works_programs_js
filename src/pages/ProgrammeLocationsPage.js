@@ -10,7 +10,9 @@ import {
   Helmet, Searcher, Table, TextInput, historyPush, useHistory, useModulesManager,
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
-import { Section, pwpMessage, useStyles } from '../components/pwpUi';
+import {
+  Section, pwpMessage, useStyles, useT,
+} from '../components/pwpUi';
 import { MODULE_NAME, ROUTE_REF_PROGRAMME_LOCATIONS } from '../constants';
 
 /*
@@ -29,7 +31,8 @@ const STATUS = {
 const when = (value) => (value ? new Date(value).toLocaleString() : '');
 
 function LocationChips({ locations, color, empty, onDelete }) {
-  if (!locations?.length) return <Typography variant="body2" color="textSecondary">{empty}</Typography>;
+  const t = useT();
+  if (!locations?.length) return <Typography variant="body2" color="textSecondary">{t(empty)}</Typography>;
   return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
     {locations.map((location) => <Chip key={location.id} size="small" label={location.label} color={color}
       variant={color ? 'default' : 'outlined'} onDelete={onDelete ? () => onDelete(location) : undefined} />)}
@@ -38,6 +41,7 @@ function LocationChips({ locations, color, empty, onDelete }) {
 
 /** Browse regions → districts → wards → villages, or search by name, and tick the locations to choose. */
 function LocationBrowser({ request, selected, onToggle }) {
+  const t = useT();
   const [trail, setTrail] = useState([]);
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
@@ -57,10 +61,10 @@ function LocationBrowser({ request, selected, onToggle }) {
   }, [request, parent, search]);
 
   return <Paper variant="outlined" style={{ padding: 12 }}>
-    <TextField fullWidth size="small" variant="outlined" label="Find a location by name" value={searchText}
+    <TextField fullWidth size="small" variant="outlined" label={t('Find a location by name')} value={searchText}
       onChange={(event) => setSearchText(event.target.value)} />
     {!search && <Breadcrumbs style={{ margin: '12px 4px 4px' }}>
-      <Link component="button" variant="body2" onClick={() => setTrail([])}>All</Link>
+      <Link component="button" variant="body2" onClick={() => setTrail([])}>{t('All')}</Link>
       {trail.map((step, index) => <Link key={step.id} component="button" variant="body2"
         onClick={() => setTrail(trail.slice(0, index + 1))}>{step.name}</Link>)}
     </Breadcrumbs>}
@@ -68,18 +72,18 @@ function LocationBrowser({ request, selected, onToggle }) {
     <List dense style={{ maxHeight: 360, overflowY: 'auto' }}>
       {state.loading && <ListItem><CircularProgress size={20} /></ListItem>}
       {!state.loading && !state.locations.length && <ListItem>
-        <ListItemText secondary={search ? 'No location matches this name.' : 'No locations here.'} />
+        <ListItemText secondary={search ? t('No location matches this name.') : t('No locations here.')} />
       </ListItem>}
       {!state.loading && state.locations.map((location) => (
         <ListItem key={location.id} button onClick={() => onToggle(location)}>
           <ListItemIcon style={{ minWidth: 36 }}>
             <Checkbox edge="start" size="small" color="primary" checked={selected.has(location.id)} tabIndex={-1}
-              inputProps={{ 'aria-label': `Choose ${location.label}` }} />
+              inputProps={{ 'aria-label': t('Choose {name}', { name: location.label }) }} />
           </ListItemIcon>
           <ListItemText primary={`${location.name} · ${location.type_label}`}
             secondary={search ? location.label : undefined} />
           {location.has_children && <ListItemSecondaryAction>
-            <IconButton edge="end" size="small" aria-label={`Open ${location.name}`}
+            <IconButton edge="end" size="small" aria-label={t('Open {name}', { name: location.name })}
               onClick={() => { setSearchText(''); setSearch(''); setTrail(search ? [location] : [...trail, location]); }}>
               <ChevronRight />
             </IconButton>
@@ -88,12 +92,13 @@ function LocationBrowser({ request, selected, onToggle }) {
       ))}
     </List>
     <Typography variant="caption" color="textSecondary">
-      Choosing a region, district or ward covers every village inside it.
+      {t('Choosing a region, district or ward covers every village inside it.')}
     </Typography>
   </Paper>;
 }
 
 function ProposeChange({ request, details, onDone }) {
+  const t = useT();
   const lastDecided = details.history[0];
   // after a return, start from what was returned so the maker only fixes what the checker asked for
   const start = lastDecided?.status === 'RETURNED' ? lastDecided.locations : details.approved;
@@ -113,18 +118,19 @@ function ProposeChange({ request, details, onDone }) {
     try {
       await request(EXECUTE, { action: 'submit_programme_locations',
         data: { benefit_plan_id: details.benefit_plan.id, location_ids: [...chosen.keys()], note } });
-      onDone('The locations were submitted for review. They take effect once another user approves them.');
+      onDone(t('The locations were submitted for review. They take effect once another user approves them.'));
     } catch (failure) {
       setError(pwpMessage(failure.message));
     } finally { setBusy(false); }
   };
-  return <Section title={details.approved.length ? 'Propose a change' : 'Set the programme locations'}>
+  return <Section title={details.approved.length ? t('Propose a change') : t('Set the programme locations')}>
     <Typography variant="body2" color="textSecondary" gutterBottom>
-      Choose every location where the programme operates, then submit them for review. Another user must approve them
-      before they take effect.
+      {t('Choose every location where the programme operates, then submit them for review. Another user must approve them before they take effect.')}
     </Typography>
     {lastDecided?.status === 'RETURNED' && <Paper variant="outlined" style={{ padding: 12, margin: '12px 0', borderColor: '#f57c00' }}>
-      <Typography variant="body2"><strong>Returned by {lastDecided.reviewed_by}</strong> on {when(lastDecided.reviewed_at)}:</Typography>
+      <Typography variant="body2">
+        <strong>{t('Returned by {name}', { name: lastDecided.reviewed_by })}</strong> · {when(lastDecided.reviewed_at)}:
+      </Typography>
       <Typography variant="body2" style={{ whiteSpace: 'pre-wrap' }}>{lastDecided.review_comment}</Typography>
     </Paper>}
     <Grid container spacing={2}>
@@ -132,17 +138,17 @@ function ProposeChange({ request, details, onDone }) {
         <LocationBrowser request={request} selected={new Set(chosen.keys())} onToggle={toggle} />
       </Grid>
       <Grid item xs={12} md={6}>
-        <Typography variant="subtitle2" gutterBottom>Chosen locations ({chosen.size})</Typography>
+        <Typography variant="subtitle2" gutterBottom>{t('Chosen locations')} ({chosen.size})</Typography>
         <LocationChips locations={[...chosen.values()]} color="primary" onDelete={toggle}
           empty="None chosen yet. Tick locations on the left." />
-        <TextField fullWidth multiline rows={2} variant="outlined" margin="normal" label="Note for the reviewer (optional)"
+        <TextField fullWidth multiline rows={2} variant="outlined" margin="normal" label={t('Note for the reviewer (optional)')}
           value={note} onChange={(event) => setNote(event.target.value)} />
         {error && <Typography role="alert" color="error" gutterBottom>{error}</Typography>}
         <Button variant="contained" color="primary" disabled={busy || !chosen.size || unchanged} onClick={submit}>
-          {busy ? 'Submitting…' : 'Submit for review'}
+          {busy ? t('Submitting…') : t('Submit for review')}
         </Button>
         {unchanged && !!chosen.size && <Typography variant="caption" color="textSecondary" display="block" style={{ marginTop: 6 }}>
-          These are already the approved locations.
+          {t('These are already the approved locations.')}
         </Typography>}
       </Grid>
     </Grid>
@@ -150,6 +156,7 @@ function ProposeChange({ request, details, onDone }) {
 }
 
 function PendingChange({ request, change, permissions, onDone }) {
+  const t = useT();
   const [returning, setReturning] = useState(false);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
@@ -164,23 +171,22 @@ function PendingChange({ request, change, permissions, onDone }) {
       setError(pwpMessage(failure.message));
     } finally { setBusy(false); }
   };
-  return <Section title="Change awaiting review">
+  return <Section title={t('Change awaiting review')}>
     <Typography variant="body2" color="textSecondary" gutterBottom>
-      Submitted by {change.submitted_by} on {when(change.submitted_at)}. Until it is approved, households are registered
-      under the approved locations.
+      {t('Submitted by {by} on {when}. Until it is approved, households are registered under the approved locations.', { by: change.submitted_by, when: when(change.submitted_at) })}
     </Typography>
     {change.note && <Typography variant="body2" style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>“{change.note}”</Typography>}
     <Grid container spacing={2} style={{ marginTop: 4 }}>
       <Grid item xs={12} md={4}>
-        <Typography variant="subtitle2" gutterBottom>Added</Typography>
+        <Typography variant="subtitle2" gutterBottom>{t('Added')}</Typography>
         <LocationChips locations={change.added} color="primary" empty="Nothing added." />
       </Grid>
       <Grid item xs={12} md={4}>
-        <Typography variant="subtitle2" gutterBottom>Removed</Typography>
+        <Typography variant="subtitle2" gutterBottom>{t('Removed')}</Typography>
         <LocationChips locations={change.removed} color="secondary" empty="Nothing removed." />
       </Grid>
       <Grid item xs={12} md={4}>
-        <Typography variant="subtitle2" gutterBottom>Proposed locations ({change.locations.length})</Typography>
+        <Typography variant="subtitle2" gutterBottom>{t('Proposed locations')} ({change.locations.length})</Typography>
         <LocationChips locations={change.locations} empty="None." />
       </Grid>
     </Grid>
@@ -188,33 +194,33 @@ function PendingChange({ request, change, permissions, onDone }) {
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 16, flexWrap: 'wrap' }}>
       {permissions.review && <>
         <Button variant="contained" color="primary" disabled={busy}
-          onClick={() => act('review_programme_locations', { decision: 'APPROVED' }, 'The change was approved and is now in effect.')}>
-          Approve
+          onClick={() => act('review_programme_locations', { decision: 'APPROVED' }, t('The change was approved and is now in effect.'))}>
+          {t('Approve')}
         </Button>
-        <Button variant="outlined" disabled={busy} onClick={() => setReturning(true)}>Return with comments</Button>
+        <Button variant="outlined" disabled={busy} onClick={() => setReturning(true)}>{t('Return with comments')}</Button>
       </>}
       {change.own && <>
         <Button variant="outlined" disabled={busy}
-          onClick={() => act('withdraw_programme_locations', {}, 'The change was withdrawn.')}>Withdraw</Button>
-        <Typography variant="body2" color="textSecondary">You submitted this change, so another user must review it.</Typography>
+          onClick={() => act('withdraw_programme_locations', {}, t('The change was withdrawn.'))}>{t('Withdraw')}</Button>
+        <Typography variant="body2" color="textSecondary">{t('You submitted this change, so another user must review it.')}</Typography>
       </>}
       {!permissions.review && !change.own && <Typography variant="body2" color="textSecondary">
-        A user with the right to approve programme locations must review it.
+        {t('A user with the right to approve programme locations must review it.')}
       </Typography>}
     </div>
     <Dialog open={returning} onClose={() => setReturning(false)} fullWidth maxWidth="sm">
-      <DialogTitle>Return the change</DialogTitle>
+      <DialogTitle>{t('Return the change')}</DialogTitle>
       <DialogContent>
-        <DialogContentText>Explain what {change.submitted_by} must change. The approved locations stay in effect.</DialogContentText>
-        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label="Comments" value={comment}
+        <DialogContentText>{t('Explain what {name} must change. The approved locations stay in effect.', { name: change.submitted_by })}</DialogContentText>
+        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label={t('Comments')} value={comment}
           onChange={(event) => setComment(event.target.value)} />
         {error && <Typography role="alert" color="error">{error}</Typography>}
       </DialogContent>
       <DialogActions>
-        <Button onClick={() => setReturning(false)}>Cancel</Button>
+        <Button onClick={() => setReturning(false)}>{t('Cancel')}</Button>
         <Button color="primary" variant="contained" disabled={busy || !comment.trim()}
-          onClick={() => act('review_programme_locations', { decision: 'RETURNED', comment }, 'The change was returned to its maker.')}>
-          Return
+          onClick={() => act('review_programme_locations', { decision: 'RETURNED', comment }, t('The change was returned to its maker.'))}>
+          {t('Return')}
         </Button>
       </DialogActions>
     </Dialog>
@@ -222,8 +228,9 @@ function PendingChange({ request, change, permissions, onDone }) {
 }
 
 function History({ history }) {
+  const t = useT();
   if (!history.length) return null;
-  return <Section title="Earlier changes">
+  return <Section title={t('Earlier changes')}>
     <Table
       module={MODULE_NAME}
       headers={['programmeLocations.submitted', 'programmeLocations.outcome', 'programmeLocations.added',
@@ -231,9 +238,9 @@ function History({ history }) {
       itemFormatters={[
         (change) => <>{change.submitted_by}<Typography variant="caption" color="textSecondary" display="block">
           {when(change.submitted_at)}</Typography></>,
-        (change) => <>{STATUS[change.status] || change.status}{change.reviewed_by
+        (change) => <>{STATUS[change.status] ? t(STATUS[change.status]) : change.status}{change.reviewed_by
           && <Typography variant="caption" color="textSecondary" display="block">
-            by {change.reviewed_by}, {when(change.reviewed_at)}</Typography>}</>,
+            {t('by {by}, {when}', { by: change.reviewed_by, when: when(change.reviewed_at) })}</Typography>}</>,
         (change) => change.added.map((location) => location.name).join(', ') || '—',
         (change) => change.removed.map((location) => location.name).join(', ') || '—',
         (change) => change.review_comment || change.note || '—',
@@ -248,6 +255,7 @@ function History({ history }) {
 export function ProgrammeLocations({
   request, benefitPlanId, embedded = false, back,
 }) {
+  const t = useT();
   const [details, setDetails] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -260,15 +268,15 @@ export function ProgrammeLocations({
   if (error) return <Typography role="alert" color="error">{error}</Typography>;
   if (!details) return <CircularProgress size={24} />;
   const { permissions } = details;
-  const title = embedded ? 'Approved locations'
-    : `Programme locations: ${details.benefit_plan.code} - ${details.benefit_plan.name}`;
+  const title = embedded ? t('Approved locations')
+    : `${t('Programme locations')}: ${details.benefit_plan.code} - ${details.benefit_plan.name}`;
   return <Grid container>
     <Grid item xs={12}>
       <Section title={title} back={embedded ? undefined : back}>
         {notice && <Typography role="status" color="primary" gutterBottom>{notice}</Typography>}
-        {!embedded && <Typography variant="subtitle2" gutterBottom>Approved locations</Typography>}
+        {!embedded && <Typography variant="subtitle2" gutterBottom>{t('Approved locations')}</Typography>}
         <Typography variant="body2" color="textSecondary" gutterBottom>
-          Facilitators register households only where these locations overlap with their own assigned location.
+          {t('Facilitators register households only where these locations overlap with their own assigned location.')}
         </Typography>
         <LocationChips locations={details.approved} color="primary"
           empty="No locations approved yet, so no households can be registered in this programme." />
@@ -296,6 +304,7 @@ function ProgrammeFilter({ filters, onChangeFilters }) {
 
 /** Every programme with where it operates, as an fe-core Searcher like the other list pages. */
 function ProgrammeList({ request, open }) {
+  const t = useT();
   const [state, setState] = useState({
     fetching: false, fetched: false, error: null, programmes: [],
   });
@@ -320,17 +329,17 @@ function ProgrammeList({ request, open }) {
     fetchingItems={state.fetching}
     fetchedItems={state.fetched}
     errorItems={state.error}
-    tableTitle={`${count} programme${count === 1 ? '' : 's'}`}
+    tableTitle={t('{count, plural, one {# programme} other {# programmes}}', { count })}
     headers={() => ['programmeLocations.programme', 'programmeLocations.type', 'programmeLocations.approved',
       'programmeLocations.review', 'emptyLabel']}
     itemFormatters={() => [
       (programme) => `${programme.code} - ${programme.name}`,
-      (programme) => ({ GROUP: 'Household', INDIVIDUAL: 'Individual' }[programme.type] || programme.type),
-      (programme) => programme.approved.join(', ') || 'Not set',
+      (programme) => ({ GROUP: t('Household'), INDIVIDUAL: t('Individual') }[programme.type] || programme.type),
+      (programme) => programme.approved.join(', ') || t('Not set'),
       (programme) => (programme.pending
-        ? <Chip size="small" label={`Awaiting review · ${programme.pending.submitted_by}`} style={{ background: '#fff3e0' }} />
+        ? <Chip size="small" label={`${t('Awaiting review')} · ${programme.pending.submitted_by}`} style={{ background: '#fff3e0' }} />
         : '—'),
-      (programme) => <Tooltip title="Open">
+      (programme) => <Tooltip title={t('Open')}>
         <IconButton onClick={() => open(programme.benefit_plan_id)}><OpenInNew /></IconButton>
       </Tooltip>,
     ]}
@@ -343,12 +352,13 @@ function ProgrammeList({ request, open }) {
 
 export default function ProgrammeLocationsPage({ match }) {
   const classes = useStyles();
+  const t = useT();
   const request = usePwpRequest('PWP_PROGRAMME_LOCATIONS');
   const modulesManager = useModulesManager();
   const history = useHistory();
   const benefitPlanId = match?.params?.benefit_plan_uuid;
   return <div className={classes.page}>
-    <Helmet title="Programme locations" />
+    <Helmet title={t('Programme locations')} />
     {benefitPlanId
       ? <ProgrammeLocations key={benefitPlanId} request={request} benefitPlanId={benefitPlanId}
         back={() => historyPush(modulesManager, history, ROUTE_REF_PROGRAMME_LOCATIONS)} />

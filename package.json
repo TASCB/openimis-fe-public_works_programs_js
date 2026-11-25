@@ -14,7 +14,8 @@
     "build": "rollup -c",
     "start": "rollup -c -w",
     "lint": "eslint src",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "check-sw": "node scripts/check-sw.js"
   },
   "peerDependency": {
     "react-intl": "^5.8.1"
