@@ -3,13 +3,14 @@ import React, {
   createContext, useContext, useEffect, useState,
 } from 'react';
 import {
-  Grid, IconButton, LinearProgress, MenuItem, TextField, Tooltip, Typography,
+  Grid, IconButton, LinearProgress, MenuItem, Paper, Tab, Tabs, TextField, Tooltip, Typography,
 } from '@material-ui/core';
 import { OpenInNew } from '@material-ui/icons';
 import {
   Helmet, Searcher, historyPush, useHistory, useModulesManager,
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
+import PayrollPeriods from '../components/PayrollPeriods';
 import {
   StatusChip, formatMoney, formatMonth, plural, pwpMessage, useStyles,
 } from '../components/pwpUi';
@@ -87,6 +88,8 @@ export default function MusterRollsPage() {
   const open = (id) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [id]);
   // opened from the hub with ?status=…: start filtered on it
   const [initial] = useState(() => new URLSearchParams(window.location.search).get('status'));
+  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') === 'payrolls'
+    ? 'payrolls' : 'musters'));
 
   const fetch = ({ filters = {}, page = 0, pageSize = 25 }) => {
     const value = (id) => filters[id]?.value || null;
@@ -113,6 +116,16 @@ export default function MusterRollsPage() {
 
   return <div className={classes.page}>
     <Helmet title="Attendance & payroll" />
+    <Paper className={classes.paper}>
+      <Tabs value={tab} onChange={(_, next) => setTab(next)} indicatorColor="primary" textColor="primary">
+        <Tab value="musters" label="Muster rolls" />
+        <Tab value="payrolls" label="Payrolls" />
+      </Tabs>
+    </Paper>
+    {tab === 'payrolls' && <Paper className={classes.paper}>
+      <div className={classes.body}><PayrollPeriods request={request} openMuster={open} /></div>
+    </Paper>}
+    {tab === 'musters' && <>
     <ProgrammesContext.Provider value={state.programmes}>
       <Searcher
         module={MODULE_NAME}
@@ -154,5 +167,6 @@ export default function MusterRollsPage() {
     <Typography variant="caption" color="textSecondary" style={{ display: 'block', margin: '0 16px' }}>
       Muster rolls are created on their subproject&apos;s Muster rolls tab, once its participant list is approved.
     </Typography>
+    </>}
   </div>;
 }

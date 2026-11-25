@@ -1,7 +1,7 @@
 /* eslint-disable camelcase */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Button, Chip, CircularProgress, FormControlLabel, Grid, LinearProgress, MenuItem, Paper, Radio, RadioGroup, Tab,
+  Button, Chip, CircularProgress, FormControlLabel, Grid, LinearProgress, Paper, Radio, RadioGroup, Tab,
   Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@material-ui/core';
 import {
@@ -9,10 +9,10 @@ import {
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  Confirm, EventHistory, Fact, Notice, ReturnedNote, ReviewActions, Section, StatusChip, formatDate, formatMoney,
+  Confirm, EventHistory, Fact, Notice, ReturnedNote, ReviewActions, Section, StatusChip, formatMoney,
   formatMonth, personName, plural, pwpMessage, useStyles,
 } from '../components/pwpUi';
-import { ROUTE_REF_SUBPROJECT } from '../constants';
+import { ROUTE_MUSTER_ROLLS, ROUTE_REF_SUBPROJECT } from '../constants';
 
 /*
  * One month of attendance for a subproject. Days are recorded in order (Day 1 to N): for each household on the
@@ -229,12 +229,13 @@ function AttendanceGrid({ muster }) {
   </div>;
 }
 
-function ReviewAndPayroll({ request, muster, onChanged }) {
+function ReviewAndPayroll({
+  request, muster, onChanged, openPayrolls,
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [confirming, setConfirming] = useState(null);
-  const [payroll, setPayroll] = useState({});
+  const [confirming, setConfirming] = useState(false);
   const act = async (action, data, message) => {
     setBusy(true); setError(''); setNotice('');
     try {
@@ -249,15 +250,7 @@ function ReviewAndPayroll({ request, muster, onChanged }) {
   };
   const remaining = muster.maximum_days - muster.completed_days;
   const returned = muster.status === 'RETURNED' ? muster.events.find((event) => event.to_status === 'RETURNED') : null;
-  const households = muster.households.length;
-  const select = (key, label, options, optional) => <Grid item xs={12} md={6}>
-    <TextField select fullWidth variant="outlined" margin="dense" label={label} value={payroll[key] || ''}
-      InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: optional }}
-      onChange={(event) => setPayroll({ ...payroll, [key]: event.target.value })}>
-      {optional && <MenuItem value="">None</MenuItem>}
-      {options.map(([value, text]) => <MenuItem key={value} value={value}>{text}</MenuItem>)}
-    </TextField>
-  </Grid>;
+  const period = `${muster.region?.name || 'region'} ${formatMonth(muster.year, muster.month)}`;
 
   return <>
     <Notice error={error} notice={notice} />
@@ -269,7 +262,7 @@ function ReviewAndPayroll({ request, muster, onChanged }) {
           : 'Every working day is completed. Submit the muster roll for PAA and TMU review.'}
       </Typography>
       {muster.permissions.capture && <Button variant="contained" color="primary" disabled={busy || remaining > 0}
-        onClick={() => setConfirming('submit')}>Submit for approval</Button>}
+        onClick={() => setConfirming(true)}>Submit for approval</Button>}
     </>}
     {['PAA_REVIEW', 'TMU_REVIEW'].includes(muster.status) && <ReviewActions status={muster.status}
       permissions={muster.permissions} what="muster roll" busy={busy}
@@ -279,44 +272,26 @@ function ReviewAndPayroll({ request, muster, onChanged }) {
       <Typography variant="body2" gutterBottom>
         Approved by {muster.paa_approved_by} (PAA) and {muster.tmu_approved_by} (TMU). Attendance is locked.
       </Typography>
-      {muster.payroll && <Paper variant="outlined" style={{ padding: 12, marginTop: 8 }}>
-        <Typography variant="body2"><strong>Payroll:</strong> {muster.payroll.name} · {muster.payroll.status}</Typography>
-        <Typography variant="caption" color="textSecondary">
-          Continue under Payments for its approval, payment and reconciliation.
-        </Typography>
-      </Paper>}
-      {!muster.payroll && muster.permissions.payroll && <Paper variant="outlined" style={{ padding: 16, marginTop: 8 }}>
-        <Typography variant="subtitle1">Generate payroll</Typography>
-        <Typography variant="body2" color="textSecondary" gutterBottom>
-          Each household is paid for its present days at TZS {formatMoney(muster.daily_wage)} a day: TZS {formatMoney(muster.amount)} in all.
-        </Typography>
-        <Grid container spacing={1}>
-          {select('payment_plan_id', 'Payment plan', (muster.payment_plans || []).map((plan) => [plan.id, `${plan.code} · ${plan.name}`]))}
-          {select('payment_cycle_id', 'Payment cycle', (muster.payment_cycles || []).map((cycle) => [cycle.id,
-            `${cycle.code} · ${formatDate(cycle.start_date)} – ${formatDate(cycle.end_date)}`]))}
-          {select('payment_method', 'Payment method', (muster.payment_methods || []).map((method) => [method, method]))}
-          {select('payment_point_id', 'Payment point (optional)', (muster.payment_points || []).map((point) => [point.id, point.name]), true)}
-        </Grid>
-        <Button variant="contained" color="primary" style={{ marginTop: 8 }} onClick={() => setConfirming('payroll')}
-          disabled={busy || !payroll.payment_plan_id || !payroll.payment_cycle_id || !payroll.payment_method}>
-          Generate payroll
-        </Button>
-      </Paper>}
+      <Paper variant="outlined" style={{ padding: 12, marginTop: 8 }}>
+        {muster.payroll ? <>
+          <Typography variant="body2"><strong>Payroll:</strong> {muster.payroll.name} · {muster.payroll.status}</Typography>
+          <Typography variant="caption" color="textSecondary">
+            It pays this muster roll with every other {period} muster roll of the programme. Continue under Payments for
+            its approval, payment and reconciliation.
+          </Typography>
+        </> : <>
+          <Typography variant="body2">
+            This muster roll will be paid in the <strong>{period}</strong> payroll, with every other muster roll of the
+            programme in that region and month, once they are all approved: TZS {formatMoney(muster.amount)} from this roll.
+          </Typography>
+          <Button size="small" color="primary" style={{ marginTop: 4 }} onClick={openPayrolls}>Open payrolls</Button>
+        </>}
+      </Paper>
     </>}
-    <Confirm open={confirming === 'submit'} title="Submit the muster roll for approval?" confirm="Submit for approval"
-      busy={busy} onCancel={() => setConfirming(null)}
-      onConfirm={async () => { setConfirming(null); await act('submit_muster', {}, 'The muster roll was sent for PAA review.'); }}>
+    <Confirm open={confirming} title="Submit the muster roll for approval?" confirm="Submit for approval"
+      busy={busy} onCancel={() => setConfirming(false)}
+      onConfirm={async () => { setConfirming(false); await act('submit_muster', {}, 'The muster roll was sent for PAA review.'); }}>
       Attendance is locked while PAA and TMU review it.
-    </Confirm>
-    <Confirm open={confirming === 'payroll'} title="Generate the payroll?" confirm="Generate payroll" busy={busy}
-      onCancel={() => setConfirming(null)}
-      onConfirm={async () => {
-        setConfirming(null);
-        await act('generate_payroll', { ...payroll, payment_point_id: payroll.payment_point_id || null },
-          'The payroll was generated and sent for approval.');
-      }}>
-      {plural(muster.present_days, 'present day')} across {plural(households, 'household')}, TZS {formatMoney(muster.amount)}.
-      The muster roll can no longer be returned afterwards.
     </Confirm>
   </>;
 }
@@ -372,7 +347,8 @@ export default function MusterRollPage({ match }) {
         <div className={classes.body}>
           {current === 'days' && <DailyAttendance request={request} muster={muster} onChanged={load} />}
           {current === 'grid' && <AttendanceGrid muster={muster} />}
-          {current === 'review' && <ReviewAndPayroll request={request} muster={muster} onChanged={load} />}
+          {current === 'review' && <ReviewAndPayroll request={request} muster={muster} onChanged={load}
+            openPayrolls={() => history.push(`/${ROUTE_MUSTER_ROLLS}?tab=payrolls`)} />}
           {current === 'history' && <EventHistory events={muster.events} />}
         </div>
       </Paper>
