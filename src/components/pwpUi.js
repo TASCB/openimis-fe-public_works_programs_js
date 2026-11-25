@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import {
   Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Grid, IconButton,
-  Paper, Step, StepLabel, Stepper, TextField, Typography,
+  Paper, Step, StepLabel, Stepper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@material-ui/core';
 import { makeStyles } from '@material-ui/core/styles';
 import { ChevronLeft } from '@material-ui/icons';
@@ -176,4 +176,33 @@ export function Confirm({
       <Button color="primary" variant="contained" disabled={busy} onClick={onConfirm}>{confirm}</Button>
     </DialogActions>
   </Dialog>;
+}
+
+const ACTIONS = {
+  propose_sector: 'Proposed', review_sector: 'Reviewed', withdraw_sector: 'Withdrawn',
+  capture_spd: 'Captured', resubmit_spd: 'Resubmitted', paa_spd: 'PAA decision', tmu_spd: 'TMU decision',
+  save_participants: 'List saved', submit_participants: 'List submitted', paa_participants: 'PAA decision',
+  tmu_participants: 'TMU decision', create_muster: 'Created', save_attendance: 'Attendance saved',
+  submit_muster: 'Submitted', paa_muster: 'PAA decision', tmu_muster: 'TMU decision', generate_payroll: 'Payroll generated',
+};
+
+/** What happened to a subproject, its participant list or its muster rolls, newest first. */
+export function EventHistory({ events }) {
+  if (!events.length) return <Typography color="textSecondary">Nothing recorded yet.</Typography>;
+  return <Table size="small">
+    <TableHead><TableRow>
+      <TableCell>When</TableCell><TableCell>What</TableCell><TableCell>Action</TableCell><TableCell>Result</TableCell>
+      <TableCell>By</TableCell><TableCell>Comment</TableCell>
+    </TableRow></TableHead>
+    <TableBody>
+      {events.map((event) => <TableRow key={event.id}>
+        <TableCell style={{ whiteSpace: 'nowrap' }}>{formatDateTime(event.at)}</TableCell>
+        <TableCell>{event.object}</TableCell>
+        <TableCell>{ACTIONS[event.action] || event.action}</TableCell>
+        <TableCell>{event.to_status ? <StatusChip status={event.to_status} /> : '—'}</TableCell>
+        <TableCell>{event.by}</TableCell>
+        <TableCell style={{ whiteSpace: 'pre-wrap' }}>{event.comment || '—'}</TableCell>
+      </TableRow>)}
+    </TableBody>
+  </Table>;
 }

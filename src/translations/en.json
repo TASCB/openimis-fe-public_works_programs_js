@@ -138,7 +138,13 @@
     "subprojects.period": "Period",
     "subprojects.stage": "Stage",
     "subprojects.participants": "Participants",
-    "subprojects.musters": "Muster rolls"
+    "subprojects.musters": "Muster rolls",
+    "musterRolls.subproject": "Subproject",
+    "musterRolls.month": "Month",
+    "musterRolls.status": "Status",
+    "musterRolls.days": "Days completed",
+    "musterRolls.present": "Present days",
+    "musterRolls.amount": "Amount"
   },
   "socialProtection": {
     "project.activity": "Activity type",

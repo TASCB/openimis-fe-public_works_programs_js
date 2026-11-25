@@ -1,0 +1,154 @@
+/* eslint-disable camelcase */
+import React, {
+  createContext, useContext, useEffect, useState,
+} from 'react';
+import {
+  Grid, IconButton, LinearProgress, MenuItem, TextField, Tooltip, Typography,
+} from '@material-ui/core';
+import { OpenInNew } from '@material-ui/icons';
+import {
+  Helmet, Searcher, historyPush, useHistory, useModulesManager,
+} from '@openimis/fe-core';
+import usePwpRequest from '../hooks/usePwpRequest';
+import {
+  StatusChip, formatMoney, formatMonth, plural, pwpMessage, useStyles,
+} from '../components/pwpUi';
+import { MODULE_NAME, ROUTE_REF_MUSTER_ROLL } from '../constants';
+
+/*
+ * Attendance & payroll: every muster roll in the user's area, newest month first, with how far its days are
+ * recorded, what it comes to and whether it is in a payroll. Opening one leads to its daily attendance, review and
+ * payroll. Muster rolls are created from their subproject.
+ */
+
+const MUSTERS = `query PwpMusters($programme: UUID, $status: String, $period: String, $search: String, $first: Int, $offset: Int) {
+  pwpMusters(programmeId: $programme, status: $status, period: $period, search: $search, first: $first, offset: $offset)
+}`;
+
+const STAGES = [
+  ['', 'All statuses'],
+  ['DRAFT', 'Recording attendance'],
+  ['RETURNED', 'Returned for correction'],
+  ['PAA_REVIEW', 'Awaiting PAA review'],
+  ['TMU_REVIEW', 'Awaiting TMU review'],
+  ['AWAITING_PAYROLL', 'Approved, payroll not generated'],
+  ['PAYROLL', 'In a payroll'],
+];
+
+const ProgrammesContext = createContext([]);
+
+function MusterFilter({ filters, onChangeFilters }) {
+  const classes = useStyles();
+  const programmes = useContext(ProgrammesContext);
+  const value = (id) => filters?.[id]?.value ?? '';
+  const change = (id) => (event) => onChangeFilters([{ id, value: event.target.value, filter: event.target.value }]);
+  const [searchText, setSearchText] = useState(value('search'));
+  useEffect(() => {
+    if (searchText === value('search')) return undefined;
+    const timer = setTimeout(() => onChangeFilters([{ id: 'search', value: searchText, filter: searchText }]), 400);
+    return () => clearTimeout(timer);
+  }, [searchText]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Grid container>
+    <Grid item xs={12} md={3} className={classes.item}>
+      <TextField fullWidth select label="Programme" value={value('programme')} onChange={change('programme')}
+        InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
+        <MenuItem value="">All programmes</MenuItem>
+        {programmes.map((programme) => <MenuItem key={programme.id} value={programme.id}>
+          {programme.code} · {programme.name}
+        </MenuItem>)}
+      </TextField>
+    </Grid>
+    <Grid item xs={12} md={3} className={classes.item}>
+      <TextField fullWidth select label="Status" value={value('status')} onChange={change('status')}
+        InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }}>
+        {STAGES.map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
+      </TextField>
+    </Grid>
+    <Grid item xs={12} md={2} className={classes.item}>
+      <TextField fullWidth type="month" label="Month" value={value('period')} onChange={change('period')}
+        InputLabelProps={{ shrink: true }} />
+    </Grid>
+    <Grid item xs={12} md={4} className={classes.item}>
+      <TextField fullWidth label="Search subproject or village" value={searchText}
+        onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />
+    </Grid>
+  </Grid>;
+}
+
+export default function MusterRollsPage() {
+  const classes = useStyles();
+  const request = usePwpRequest('PWP_MUSTERS');
+  const modulesManager = useModulesManager();
+  const history = useHistory();
+  const [state, setState] = useState({
+    fetching: false, fetched: false, error: null, musters: [], total: 0, programmes: [],
+  });
+  const open = (id) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [id]);
+
+  const fetch = ({ filters = {}, page = 0, pageSize = 25 }) => {
+    const value = (id) => filters[id]?.value || null;
+    setState((old) => ({ ...old, fetching: true, error: null }));
+    request(MUSTERS, {
+      programme: value('programme'), status: value('status'), period: value('period'), search: value('search'),
+      first: pageSize, offset: page * pageSize,
+    }).then((data) => {
+      const result = data?.pwpMusters || {};
+      setState({
+        fetching: false, fetched: true, error: null, musters: result.musters || [], total: result.total_count || 0,
+        programmes: result.programmes || [],
+      });
+    }).catch((failure) => setState((old) => ({
+      ...old, fetching: false, fetched: true, error: pwpMessage(failure.message), musters: [], total: 0,
+    })));
+  };
+
+  const status = (muster) => {
+    if (muster.payroll) return <StatusChip status="APPROVED" label="In a payroll" />;
+    if (muster.status === 'DRAFT') return <StatusChip status="DRAFT" label="Recording attendance" />;
+    return <StatusChip status={muster.status} />;
+  };
+
+  return <div className={classes.page}>
+    <Helmet title="Attendance & payroll" />
+    <ProgrammesContext.Provider value={state.programmes}>
+      <Searcher
+        module={MODULE_NAME}
+        FilterPane={MusterFilter}
+        filtersToQueryParams={(searcherState) => searcherState}
+        fetch={fetch}
+        items={state.musters}
+        itemsPageInfo={{ totalCount: state.total }}
+        fetchingItems={state.fetching}
+        fetchedItems={state.fetched}
+        errorItems={state.error}
+        tableTitle={plural(state.total, 'muster roll')}
+        headers={() => ['musterRolls.subproject', 'musterRolls.month', 'musterRolls.status', 'musterRolls.days',
+          'musterRolls.present', 'musterRolls.amount', 'emptyLabel']}
+        itemFormatters={() => [
+          (muster) => <>
+            <Typography variant="body2" style={{ fontWeight: 600 }}>{muster.spd.name}</Typography>
+            <Typography variant="caption" color="textSecondary">
+              {muster.programme.code} · {muster.spd.place.slice(0, 2).join(', ')}
+            </Typography>
+          </>,
+          (muster) => formatMonth(muster.year, muster.month),
+          status,
+          (muster) => <div style={{ minWidth: 120 }}>
+            <Typography variant="body2">{muster.days_completed} of {muster.maximum_days}</Typography>
+            <LinearProgress variant="determinate" value={(100 * muster.days_completed) / muster.maximum_days} />
+          </div>,
+          (muster) => muster.present.toLocaleString(),
+          (muster) => `TZS ${formatMoney(muster.amount)}`,
+          (muster) => <Tooltip title="Open muster roll"><IconButton onClick={() => open(muster.id)}><OpenInNew /></IconButton></Tooltip>,
+        ]}
+        rowsPerPageOptions={[10, 25, 50, 100]}
+        defaultPageSize={25}
+        rowIdentifier={(muster) => muster.id}
+        onDoubleClick={(muster) => open(muster.id)}
+      />
+    </ProgrammesContext.Provider>
+    <Typography variant="caption" color="textSecondary" style={{ display: 'block', margin: '0 16px' }}>
+      Muster rolls are created on their subproject&apos;s Muster rolls tab, once its participant list is approved.
+    </Typography>
+  </div>;
+}

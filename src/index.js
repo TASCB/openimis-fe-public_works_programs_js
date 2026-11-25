@@ -17,6 +17,8 @@ import ProgrammeLocationsPage from './pages/ProgrammeLocationsPage';
 import SubprojectsPage from './pages/SubprojectsPage';
 import SubprojectPage from './pages/SubprojectPage';
 import SectorsPage from './pages/SectorsPage';
+import MusterRollPage from './pages/MusterRollPage';
+import MusterRollsPage from './pages/MusterRollsPage';
 import CreateProjectPage from './pages/CreateProjectPage';
 import WorkAttendancesPage from './pages/WorkAttendancesPage';
 import WorkAttendancePage from './pages/WorkAttendancePage';
@@ -71,6 +73,9 @@ import {
   ROUTE_SUBPROJECT,
   ROUTE_SUBPROJECTS,
   ROUTE_SECTORS,
+  ROUTE_MUSTER_ROLL,
+  ROUTE_MUSTER_ROLLS,
+  ROUTE_REF_MUSTER_ROLL,
   ROUTE_REF_PROJECT_ACTIVITIES,
   ROUTE_REF_PROJECT_ACTIVITY,
   ROUTE_PROJECTS,
@@ -90,6 +95,8 @@ const DEFAULT_CONFIG = {
     { path: 'publicWorksPrograms/workspace', component: PwpWorkspacePage },
     { path: ROUTE_SUBPROJECTS, component: SubprojectsPage },
     { path: ROUTE_SECTORS, component: SectorsPage },
+    { path: ROUTE_MUSTER_ROLLS, component: MusterRollsPage },
+    { path: `${ROUTE_MUSTER_ROLL}/:muster_uuid`, component: MusterRollPage },
     { path: `${ROUTE_SUBPROJECT}/:spd_uuid`, component: SubprojectPage },
     { path: 'publicWorksPrograms/settings', component: PwpSettingsPage },
     { path: ROUTE_PROGRAMME_LOCATIONS, component: ProgrammeLocationsPage },
@@ -107,6 +114,7 @@ const DEFAULT_CONFIG = {
     { key: ROUTE_REF_PROGRAMME_LOCATIONS, ref: ROUTE_PROGRAMME_LOCATIONS },
     { key: ROUTE_REF_SUBPROJECTS, ref: ROUTE_SUBPROJECTS },
     { key: ROUTE_REF_SUBPROJECT, ref: ROUTE_SUBPROJECT },
+    { key: ROUTE_REF_MUSTER_ROLL, ref: ROUTE_MUSTER_ROLL },
     { key: ROUTE_REF_CREATE_PROJECT, ref: ROUTE_CREATE_PROJECT },
     { key: ROUTE_REF_WORK_ATTENDANCES, ref: ROUTE_WORK_ATTENDANCES },
     { key: ROUTE_REF_WORK_ATTENDANCE, ref: ROUTE_WORK_ATTENDANCE },
@@ -150,9 +158,9 @@ const DEFAULT_CONFIG = {
     {
       text: 'Attendance & payroll',
       icon: <EventNote />,
-      route: '/publicWorksPrograms/workspace',
+      route: `/${ROUTE_MUSTER_ROLLS}`,
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
-      id: 'publicWorksPrograms.workspace',
+      id: 'publicWorksPrograms.musterRolls',
     },
     {
       text: 'Wage & working-day settings',

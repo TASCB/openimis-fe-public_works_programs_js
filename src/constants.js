@@ -72,3 +72,6 @@ export const ROUTE_SUBPROJECT = 'publicWorksPrograms/subprojects/subproject';
 export const ROUTE_REF_SUBPROJECT = 'publicWorksPrograms.route.subproject';
 export const ROUTE_WORKSPACE = 'publicWorksPrograms/workspace';
 export const ROUTE_SECTORS = 'publicWorksPrograms/sectors';
+export const ROUTE_MUSTER_ROLL = 'publicWorksPrograms/musterRolls/musterRoll';
+export const ROUTE_REF_MUSTER_ROLL = 'publicWorksPrograms.route.musterRoll';
+export const ROUTE_MUSTER_ROLLS = 'publicWorksPrograms/musterRolls';
