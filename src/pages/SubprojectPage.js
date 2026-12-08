@@ -11,6 +11,7 @@ import {
 import usePwpRequest from '../hooks/usePwpRequest';
 import SubprojectParticipants from '../components/SubprojectParticipants';
 import SubprojectStaff from '../components/SubprojectStaff';
+import SubprojectProgress, { ImplementationChip } from '../components/SubprojectProgress';
 import CaptureSubprojectDialog from '../components/CaptureSubprojectDialog';
 import {
   Confirm, EventHistory, Fact, FlowStepper, Notice, ReturnedNote, ReviewActions, STATUS, Section, StatusChip, formatDate,
@@ -81,6 +82,9 @@ function Details({
       <Fact label={t('Description')} md={12}>{spd.description || '—'}</Fact>
       <Fact label={t('Approvals')}>{signatures(spd.review) || '—'}</Fact>
       <Fact label={t('Programme working PAAs')}>{spd.programme.paas.join('; ') || '—'}</Fact>
+      {(spd.sector_fields || []).map((field) => <Fact key={field.key} label={`${field.label}${field.unit ? ` (${field.unit})` : ''}`}>
+        {spd.details?.[field.key] ?? '—'}
+      </Fact>)}
     </Grid>
     <div style={{ marginTop: 16 }}>
       {spd.status === 'IN_REVIEW' && <ReviewActions review={spd.review} what={t('subproject')} busy={busy}
@@ -226,6 +230,7 @@ export default function SubprojectPage({ match }) {
           <Fact label={t('Location')}>{spd.place.slice(0, 3).join(', ')}</Fact>
           <Fact label={t('Period')}>{formatPeriod(spd.start_date, spd.end_date)}</Fact>
           <Fact label={t('Programme households here')}>{spd.available_households.toLocaleString()}</Fact>
+          {spd.status === 'APPROVED' && <Fact label={t('Work')}><ImplementationChip status={spd.implementation_status} /></Fact>}
         </Grid>
         <FlowStepper step={spd.step} captions={captions(spd, t)} />
       </Section>
@@ -236,6 +241,7 @@ export default function SubprojectPage({ match }) {
           <Tab value="participants" label={`${t('Participants')} (${(spd.participants || 0).toLocaleString()})`} />
           <Tab value="staff" label={`${t('Committee & LSPs')}${spd.cmc ? '' : ' ·'}`} />
           <Tab value="musters" label={`${t('Muster rolls')} (${spd.muster_rolls.length})`} />
+          <Tab value="progress" label={`${t('Progress & completion')}${spd.status === 'APPROVED' && !spd.progress?.has_baseline ? ' ·' : ''}`} />
           <Tab value="history" label={t('History')} />
         </Tabs>
         <div className={classes.body}>
@@ -244,6 +250,7 @@ export default function SubprojectPage({ match }) {
           {current === 'staff' && <SubprojectStaff request={request} spd={spd} onChanged={load} />}
           {current === 'musters' && <MusterRolls request={request} spd={spd}
             openMuster={(roll) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [roll.id])} />}
+          {current === 'progress' && <SubprojectProgress request={request} spd={spd} onChanged={load} />}
           {current === 'history' && <EventHistory events={spd.events} />}
         </div>
       </Paper>

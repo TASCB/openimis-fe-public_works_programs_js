@@ -80,3 +80,7 @@ export const ROUTE_HUB = 'publicWorksPrograms/hub';
 export const RIGHT_PWP_CMC_LSP_MANAGE = 215018;
 export const RIGHT_PWP_LSP_CAPTURE = 215014;
 export const ROUTE_LSPS = 'publicWorksPrograms/lsps';
+// subproject progress and completion (SRS FR 3.1.22-3.1.27)
+export const RIGHT_PWP_PROGRESS = 215019;
+export const RIGHT_PWP_COMPLETION = 215020;
+export const RIGHT_PWP_CERTIFICATE = 215025;

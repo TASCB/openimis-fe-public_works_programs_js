@@ -228,6 +228,10 @@ const ACTIONS = {
   save_participants: 'List saved', submit_participants: 'List submitted', paa_participants: 'PAA decision',
   tmu_participants: 'TMU decision', create_muster: 'Created', save_attendance: 'Attendance saved',
   submit_muster: 'Submitted', paa_muster: 'PAA decision', tmu_muster: 'TMU decision', generate_payroll: 'Payroll generated',
+  review_completion: 'Review', upload_photo: 'Photo added', remove_photo: 'Photo removed', save_progress: 'Progress saved',
+  submit_progress: 'Progress submitted', save_completion: 'Completion report saved',
+  submit_completion: 'Completion report submitted', issue_certificate: 'Certificate issued',
+  print_certificate: 'Certificate printed', cancel_certificate: 'Certificate cancelled',
 };
 
 /** What happened to a subproject, its participant list or its muster rolls, newest first. */
@@ -235,7 +239,10 @@ export function EventHistory({ events }) {
   const t = useT();
   if (!events.length) return <Typography color="textSecondary">{t('Nothing recorded yet.')}</Typography>;
   // the backend names the record in English: "Subproject", "Participant list", "Muster roll 2026-11"
-  const object = (name) => name.replace(/^(Subproject|Participant list|Muster roll)/, (word) => t(word));
+  const object = (name) => name.replace(
+    /^(Subproject|Participant list|Muster roll|Completion report|Committee|Baseline photo|Progress photo|Completion photo|Progress|Certificate)/,
+    (word) => t(word),
+  );
   return <Table size="small">
     <TableHead><TableRow>
       <TableCell>{t('When')}</TableCell><TableCell>{t('What')}</TableCell><TableCell>{t('Action')}</TableCell>

@@ -2,10 +2,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-  FormControlLabel, Grid, Paper, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
+  FormControlLabel, Grid, IconButton, MenuItem, Paper, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Tooltip, Typography,
 } from '@material-ui/core';
 import {
-  Add, Category, DoneAll, History as HistoryIcon,
+  Add, Category, Delete, DoneAll, History as HistoryIcon,
 } from '@material-ui/icons';
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
@@ -24,13 +24,67 @@ import {
 const SECTORS = `query PwpSectors { pwpSectors(includeInactive: true) }`;
 const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { executePwp(action: $action, data: $data) { result } }`;
 const EMPTY = {
-  code: '', name: '', description: '', is_active: true, note: '',
+  code: '', name: '', description: '', is_active: true, note: '', data_sheet_fields: [],
 };
+const FIELD_TYPES = { number: 'Number', text: 'Text', date: 'Date' };
+const blankField = () => ({
+  key: '', label: '', type: 'number', unit: '', required: false, output: false,
+});
 const OUTCOME = {
   APPROVED: 'Approved', RETURNED: 'Returned', WITHDRAWN: 'Withdrawn', PENDING: 'Awaiting review',
 };
-const FIELDS = [['code', 'Code'], ['name', 'Name'], ['description', 'Description'], ['is_active', 'Status']];
-const show = (t, key, value) => (key === 'is_active' ? t(value ? 'Active' : 'Inactive') : value || '—');
+const FIELDS = [['code', 'Code'], ['name', 'Name'], ['description', 'Description'], ['is_active', 'Status'],
+  ['data_sheet_fields', 'Data sheet']];
+const sheetText = (fields) => (fields || []).map((field) => `${field.label}${field.unit ? ` (${field.unit})` : ''}`
+  + `${field.output ? ' ★' : ''}${field.required ? ' *' : ''}`).join(', ');
+const show = (t, key, value) => {
+  if (key === 'is_active') return t(value ? 'Active' : 'Inactive');
+  if (key === 'data_sheet_fields') return sheetText(value) || '—';
+  return value || '—';
+};
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * The fields of a sector's subproject data sheet (SRS FR 3.1.6): filled in when a subproject is captured, and the
+ * planned outputs (★) are what progress and completion are reported against.
+ */
+function DataSheetEditor({ fields, onChange }) {
+  const t = useT();
+  const change = (index, patch) => onChange(fields.map((field, i) => (i === index ? { ...field, ...patch } : field)));
+  return <>
+    <Typography variant="subtitle2" style={{ marginTop: 8 }}>{t('Subproject data sheet')}</Typography>
+    <Typography variant="caption" color="textSecondary" display="block">
+      {t('The details captured for each subproject of this sector. Mark the planned outputs (numbers) that progress is reported against.')}
+    </Typography>
+    {!!fields.length && <Table size="small">
+      <TableHead><TableRow>
+        <TableCell>{t('Label')}</TableCell><TableCell>{t('Type')}</TableCell><TableCell>{t('Unit')}</TableCell>
+        <TableCell>{t('Required')}</TableCell><TableCell>{t('Planned output')}</TableCell><TableCell />
+      </TableRow></TableHead>
+      <TableBody>
+        {fields.map((field, index) => <TableRow key={field.key || `new-${index}`}>
+          <TableCell><TextField size="small" value={field.label} inputProps={{ 'aria-label': t('Label'), maxLength: 100 }}
+            onChange={(event) => change(index, { label: event.target.value })} /></TableCell>
+          <TableCell><TextField size="small" select value={field.type} inputProps={{ 'aria-label': t('Type') }}
+            onChange={(event) => change(index, { type: event.target.value, output: event.target.value === 'number' && field.output })}>
+            {Object.entries(FIELD_TYPES).map(([value, label]) => <MenuItem key={value} value={value}>{t(label)}</MenuItem>)}
+          </TextField></TableCell>
+          <TableCell><TextField size="small" value={field.unit || ''} style={{ width: 80 }} placeholder="km"
+            inputProps={{ 'aria-label': t('Unit'), maxLength: 20 }} onChange={(event) => change(index, { unit: event.target.value })} /></TableCell>
+          <TableCell padding="checkbox"><Checkbox color="primary" checked={!!field.required}
+            inputProps={{ 'aria-label': t('Required') }} onChange={(event) => change(index, { required: event.target.checked })} /></TableCell>
+          <TableCell padding="checkbox"><Checkbox color="primary" checked={!!field.output} disabled={field.type !== 'number'}
+            inputProps={{ 'aria-label': t('Planned output') }} onChange={(event) => change(index, { output: event.target.checked })} /></TableCell>
+          <TableCell><IconButton size="small" aria-label={t('Remove')}
+            onClick={() => onChange(fields.filter((_, i) => i !== index))}><Delete fontSize="small" /></IconButton></TableCell>
+        </TableRow>)}
+      </TableBody>
+    </Table>}
+    <Button size="small" color="primary" startIcon={<Add />} onClick={() => onChange([...fields, blankField()])}>
+      {t('Add field')}
+    </Button>
+  </>;
+}
 const title = (t, change) => (change.kind === 'NEW'
   ? t('New sector: {code} · {name}', { code: change.proposed.code, name: change.proposed.name })
   : t('Change to {name}', { name: change.previous.name }));
@@ -44,12 +98,13 @@ function ProposeDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    setValues(sector?.id ? { ...EMPTY, ...sector, note: '' } : EMPTY);
+    setValues(sector?.id ? { ...EMPTY, ...sector, data_sheet_fields: sector.data_sheet_fields || [], note: '' } : EMPTY);
     setError('');
   }, [sector]);
   const set = (key) => (event) => setValues({ ...values, [key]: event.target.value });
-  const unchanged = sector?.id && FIELDS.every(([key]) => (key === 'code' ? values.code.trim().toUpperCase() : values[key])
-    === sector[key]);
+  const unchanged = sector?.id && FIELDS.every(([key]) => same(key === 'code' ? values.code.trim().toUpperCase() : values[key],
+    key === 'data_sheet_fields' ? sector[key] || [] : sector[key]));
+  const sheetReady = values.data_sheet_fields.every((field) => field.label.trim());
   const submit = async () => {
     setBusy(true); setError('');
     try {
@@ -57,7 +112,7 @@ function ProposeDialog({
         action: 'propose_sector',
         data: {
           id: sector.id || null, code: values.code, name: values.name, description: values.description,
-          is_active: values.is_active, note: values.note,
+          is_active: values.is_active, note: values.note, data_sheet_fields: values.data_sheet_fields,
         },
       });
       onDone(t('The proposal was submitted. The sector list changes once another user approves it.'));
@@ -65,7 +120,7 @@ function ProposeDialog({
       setError(pwpMessage(failure.message));
     } finally { setBusy(false); }
   };
-  return <Dialog open={!!sector} onClose={onClose} fullWidth maxWidth="sm">
+  return <Dialog open={!!sector} onClose={onClose} fullWidth maxWidth="md">
     <DialogTitle>{sector?.id ? t('Propose a change to {name}', { name: sector.name }) : t('Propose a new sector')}</DialogTitle>
     <DialogContent>
       <DialogContentText>{t('Another user must approve it before it takes effect.')}</DialogContentText>
@@ -83,6 +138,10 @@ function ProposeDialog({
           <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Description (optional)')}
             value={values.description} InputLabelProps={{ shrink: true }} onChange={set('description')} />
         </Grid>
+        <Grid item xs={12}>
+          <DataSheetEditor fields={values.data_sheet_fields}
+            onChange={(fields) => setValues((old) => ({ ...old, data_sheet_fields: fields }))} />
+        </Grid>
         {sector?.id && <Grid item xs={12}>
           <FormControlLabel label={t('Active: can be chosen for new subprojects')}
             control={<Switch color="primary" checked={!!values.is_active}
@@ -99,7 +158,7 @@ function ProposeDialog({
     <DialogActions>
       <Button onClick={onClose}>{t('Cancel')}</Button>
       <Button color="primary" variant="contained" onClick={submit}
-        disabled={busy || unchanged || !values.code.trim() || !values.name.trim()}>
+        disabled={busy || unchanged || !sheetReady || !values.code.trim() || !values.name.trim()}>
         {busy ? t('Submitting…') : t('Submit for review')}
       </Button>
     </DialogActions>
@@ -140,7 +199,7 @@ function PendingChange({
       </TableRow></TableHead>
       <TableBody>
         {FIELDS.map(([key, label]) => {
-          const changed = change.previous && change.previous[key] !== change.proposed[key];
+          const changed = change.previous && !same(change.previous[key], change.proposed[key]);
           return <TableRow key={key}>
             <TableCell>{t(label)}</TableCell>
             {change.previous && <TableCell>{show(t, key, change.previous[key])}</TableCell>}
@@ -206,7 +265,7 @@ function History({ history }) {
           <TableCell>{change.submitted_by}<Typography variant="caption" color="textSecondary" display="block">
             {formatDateTime(change.submitted_at)}</Typography></TableCell>
           <TableCell>{title(t, change)}{change.previous && <Typography variant="caption" color="textSecondary" display="block">
-            {FIELDS.filter(([key]) => change.previous[key] !== change.proposed[key])
+            {FIELDS.filter(([key]) => !same(change.previous[key], change.proposed[key]))
               .map(([key, label]) => `${t(label)}: ${show(t, key, change.previous[key])} → ${show(t, key, change.proposed[key])}`).join('; ')}
           </Typography>}</TableCell>
           <TableCell>{OUTCOME[change.status] ? t(OUTCOME[change.status]) : change.status}{change.reviewed_by
@@ -367,7 +426,12 @@ export default function SectorsPage() {
                 </TableCell>}
                 <TableCell><Typography variant="body2" style={{ fontWeight: 600 }}>{sector.code}</Typography></TableCell>
                 <TableCell>{sector.name}</TableCell>
-                <TableCell>{sector.description || '—'}</TableCell>
+                <TableCell>
+                  {sector.description || '—'}
+                  {!!sector.data_sheet_fields?.length && <Typography variant="caption" color="textSecondary" display="block">
+                    {t('Data sheet: {fields}', { fields: sheetText(sector.data_sheet_fields) })}
+                  </Typography>}
+                </TableCell>
                 <TableCell align="right">{sector.used.toLocaleString()}</TableCell>
                 <TableCell>
                   <StatusChip status={sector.is_active ? 'APPROVED' : 'DRAFT'} label={t(sector.is_active ? 'Active' : 'Inactive')} />

@@ -98,6 +98,9 @@ export default function HubPage() {
             ['Registering participants', hub.subprojects.participants, { page: 'subprojects', filter: 'PARTICIPANTS' }],
             ['Participant list under review', hub.subprojects.list_review, { page: 'subprojects', filter: 'LIST_REVIEW' }],
             ['In attendance', hub.subprojects.attendance, { page: 'subprojects', filter: 'ATTENDANCE' }],
+            ['Work in progress', hub.subprojects.in_progress ?? 0, { page: 'subprojects', filter: 'IN_PROGRESS' }],
+            ['Completed', hub.subprojects.completed ?? 0, { page: 'subprojects', filter: 'COMPLETED' }],
+            ['Not completed', hub.subprojects.not_completed ?? 0, { page: 'subprojects', filter: 'NOT_COMPLETED' }],
           ]} />
         </Section>
       </Grid>

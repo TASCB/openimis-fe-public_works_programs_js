@@ -34,6 +34,10 @@ const STAGES = [
   ['LIST_REVIEW', 'Participant list under review'],
   ['CHANGE_REVIEW', 'Exit or replacement under review'],
   ['ATTENDANCE', 'In attendance'],
+  ['IN_PROGRESS', 'Work in progress'],
+  ['COMPLETION_SUBMITTED', 'Completion in review'],
+  ['COMPLETED', 'Completed'],
+  ['NOT_COMPLETED', 'Not completed'],
 ];
 
 const SUBPROJECT_WORDS = {
@@ -55,6 +59,8 @@ export function StageChip({ spd }) {
       : <StatusChip status="DRAFT" label={t('Register participants')} />;
   }
   if (spd.step === 3) return <StatusChip status={spd.participant_status} label={t(LIST_WORDS[spd.participant_status] || spd.participant_status)} />;
+  if (spd.implementation_status === 'COMPLETED') return <StatusChip status="APPROVED" label={t('Completed')} />;
+  if (spd.implementation_status === 'NOT_COMPLETED') return <StatusChip status="RETURNED" label={t('Not completed')} />;
   return <StatusChip status="APPROVED" label={t(STEPS[3].short)} />;
 }
 

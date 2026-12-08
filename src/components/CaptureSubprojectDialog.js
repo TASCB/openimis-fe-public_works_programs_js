@@ -38,6 +38,7 @@ export default function CaptureSubprojectDialog({
   const [error, setError] = useState('');
   const [reference, setReference] = useState(null);
   const [sectors, setSectors] = useState(null);
+  const [details, setDetails] = useState({});
   const t = useT();
   const programme = programmes.find((item) => item.id === programmeId);
 
@@ -48,6 +49,7 @@ export default function CaptureSubprojectDialog({
       name: spd.name, sector_id: spd.sector_id, description: spd.description || '', location_id: spd.location_id,
       start_date: spd.start_date, end_date: spd.end_date, budget: String(Number(spd.budget)),
     } : EMPTY);
+    setDetails(spd?.details && typeof spd.details === 'object' ? spd.details : {});
     setError('');
     setReference(window.crypto.randomUUID());
   }, [open, initialProgramme, programmes, spd]);
@@ -77,17 +79,20 @@ export default function CaptureSubprojectDialog({
   }, [open, programmeId, request]);
 
   const set = (key) => (value) => setValues((old) => ({ ...old, [key]: value }));
+  // the chosen sector's data sheet (SRS FR 3.1.6): its fields are filled in here and checked when saved
+  const sheet = (sectors || []).find((sector) => sector.id === values.sector_id)?.data_sheet_fields || [];
+  const sheetComplete = sheet.every((field) => !field.required || String(details[field.key] ?? '').trim() !== '');
   const complete = programmeId && values.name.trim() && values.sector_id && values.location_id
-    && values.start_date && values.end_date && values.budget !== '';
+    && values.start_date && values.end_date && values.budget !== '' && sheetComplete;
   const submit = async () => {
     setBusy(true); setError('');
     try {
       const data = await request(EXECUTE, spd
-        ? { action: 'update_spd', data: { ...values, id: spd.id } }
+        ? { action: 'update_spd', data: { ...values, details, id: spd.id } }
         : {
           action: 'capture_spd',
           data: {
-            ...values, programme_id: programmeId, capture_source: 'WEB', client_reference: reference,
+            ...values, details, programme_id: programmeId, capture_source: 'WEB', client_reference: reference,
           },
         });
       onCaptured(data?.executePwp?.result?.id || spd?.id);
@@ -133,6 +138,16 @@ export default function CaptureSubprojectDialog({
           inputProps={{ min: values.start_date || programme?.start_date, max: programme?.end_date }} />
         <Field md={4} type="number" label={t('Budget (TZS)')} value={values.budget} onChange={set('budget')} inputProps={{ min: 0 }} />
       </Grid>
+      {!!sheet.length && <>
+        <Typography variant="subtitle2" style={{ marginTop: 12 }}>{t('Data sheet')}</Typography>
+        <Grid container spacing={1}>
+          {sheet.map((field) => <Field key={field.key} md={4} type={field.type === 'text' ? 'text' : field.type}
+            label={`${field.label}${field.unit ? ` (${field.unit})` : ''}${field.required ? ' *' : ''}`}
+            value={details[field.key]} inputProps={field.type === 'number' ? { min: 0, step: 'any' } : undefined}
+            helperText={field.output ? t('Planned output: progress is reported against it') : ' '}
+            onChange={(value) => setDetails((old) => ({ ...old, [field.key]: value }))} />)}
+        </Grid>
+      </>}
       {programme && <Typography variant="caption" color="textSecondary">
         {t('Dates must fall within the programme: {start} – {end}.', { start: formatDate(programme.start_date), end: formatDate(programme.end_date) })}
       </Typography>}

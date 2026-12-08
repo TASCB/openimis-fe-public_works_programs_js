@@ -40,6 +40,11 @@ translations share one global dictionary, so un-namespaced keys override other m
 | 215003 | `RIGHT_WORK_ATTENDANCE_UPDATE`  |
 | 215004 | `RIGHT_WORK_ATTENDANCE_DELETE`  |
 | 209001 | `RIGHT_PROJECT_SEARCH` (social_protection, Projects menu item) |
+| 215014 | `RIGHT_PWP_LSP_CAPTURE` (LSPs record attendance on their subprojects) |
+| 215018 | `RIGHT_PWP_CMC_LSP_MANAGE` (committees and LSPs) |
+| 215019 | `RIGHT_PWP_PROGRESS` (site photos, progress updates) |
+| 215020 | `RIGHT_PWP_COMPLETION` (completion reports) |
+| 215025 | `RIGHT_PWP_CERTIFICATE` (issue, print and cancel completion certificates) |
 
 The worker picker queries `beneficiary`, so recording attendance also needs the
 social protection beneficiary search right (170001).
