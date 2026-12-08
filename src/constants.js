@@ -76,3 +76,7 @@ export const ROUTE_MUSTER_ROLL = 'publicWorksPrograms/musterRolls/musterRoll';
 export const ROUTE_REF_MUSTER_ROLL = 'publicWorksPrograms.route.musterRoll';
 export const ROUTE_MUSTER_ROLLS = 'publicWorksPrograms/musterRolls';
 export const ROUTE_HUB = 'publicWorksPrograms/hub';
+// CMCs and LSPs (CS-PW SRS FR 3.1.9)
+export const RIGHT_PWP_CMC_LSP_MANAGE = 215018;
+export const RIGHT_PWP_LSP_CAPTURE = 215014;
+export const ROUTE_LSPS = 'publicWorksPrograms/lsps';

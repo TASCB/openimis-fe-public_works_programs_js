@@ -171,6 +171,68 @@ function RatesDialog({
   </Dialog>;
 }
 
+/** CMC member and LSP daily rates (SRS FR 3.1.13): dated like the wage; a muster roll keeps its month's rates. */
+function StaffRatesDialog({
+  request, programme, onClose, onChanged,
+}) {
+  const t = useT();
+  const [kind, setKind] = useState('CMC');
+  const [from, setFrom] = useState('');
+  const [rate, setRate] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!programme) return null;
+  const act = async (action, data) => {
+    setBusy(true); setError('');
+    try {
+      await request(EXECUTE, { action, data });
+      setRate('');
+      onChanged();
+    } catch (failure) { setError(pwpMessage(failure.message)); } finally { setBusy(false); }
+  };
+  return <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <DialogTitle>{t('CMC and LSP daily rates')}: {programme.code} · {programme.name}</DialogTitle>
+    <DialogContent>
+      <Typography variant="body2" color="textSecondary" gutterBottom>
+        {t('Committee members and LSPs are paid for each present day at the rate in force for the muster roll\'s month.')}
+      </Typography>
+      {!!programme.staff_rates.length && <Table size="small">
+        <TableHead><TableRow>
+          <TableCell>{t('For')}</TableCell><TableCell>{t('From')}</TableCell>
+          <TableCell align="right">{t('Daily rate (TZS)')}</TableCell><TableCell />
+        </TableRow></TableHead>
+        <TableBody>
+          {programme.staff_rates.map((row) => <TableRow key={row.id}>
+            <TableCell>{row.kind === 'CMC' ? t('Committee members') : t('LSPs')}</TableCell>
+            <TableCell>{formatMonth(Number(row.effective_from.slice(0, 4)), Number(row.effective_from.slice(5, 7)))}</TableCell>
+            <TableCell align="right">{formatMoney(row.daily_rate)}</TableCell>
+            <TableCell align="right">{row.started ? <Typography variant="caption" color="textSecondary">{t('In history')}</Typography>
+              : <Button size="small" disabled={busy} onClick={() => act('delete_staff_rate', { id: row.id })}>{t('Remove')}</Button>}</TableCell>
+          </TableRow>)}
+        </TableBody>
+      </Table>}
+      <Grid container spacing={2} alignItems="flex-end" style={{ marginTop: 8 }}>
+        <Grid item xs={4}><TextField fullWidth select SelectProps={{ native: true }} label={t('For')} value={kind}
+          onChange={(event) => setKind(event.target.value)}>
+          <option value="CMC">{t('Committee members')}</option>
+          <option value="LSP">{t('LSPs')}</option>
+        </TextField></Grid>
+        <Grid item xs={4}><TextField fullWidth type="month" label={t('From')} value={from} InputLabelProps={{ shrink: true }}
+          onChange={(event) => setFrom(event.target.value)} /></Grid>
+        <Grid item xs={4}><TextField fullWidth type="number" label={t('Daily rate (TZS)')} value={rate}
+          inputProps={{ min: 0.01, step: 'any' }} onChange={(event) => setRate(event.target.value)} /></Grid>
+      </Grid>
+      {error && <Typography role="alert" color="error" style={{ marginTop: 8 }}>{error}</Typography>}
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={onClose}>{t('Close')}</Button>
+      <Button variant="contained" color="primary" disabled={busy || !from || !(Number(rate) > 0)}
+        onClick={() => act('save_staff_rate', { programme_id: programme.id, kind, effective_from: from, daily_rate: rate })}>
+        {t('Save rate')}</Button>
+    </DialogActions>
+  </Dialog>;
+}
+
 /** Month 1, 2, 3... of a programme: add one, generate them from the programme's dates, deactivate or delete. */
 function MonthsDialog({
   request, programme, onClose, onChanged,
@@ -271,6 +333,7 @@ export default function PwpSettingsPage() {
   const [editing, setEditing] = useState(null);
   const [rates, setRates] = useState(null);
   const [months, setMonths] = useState(null);
+  const [staffRates, setStaffRates] = useState(null);
   const selection = useSelection();
   const load = useCallback(() => request(SETTINGS)
     .then((data) => {
@@ -279,6 +342,7 @@ export default function PwpSettingsPage() {
       // keep an open dialog on the refreshed programme
       setRates((old) => (old ? rows.find((row) => row.id === old.id) || null : old));
       setMonths((old) => (old ? rows.find((row) => row.id === old.id) || null : old));
+      setStaffRates((old) => (old ? rows.find((row) => row.id === old.id) || null : old));
       setError('');
     })
     .catch((failure) => setError(pwpMessage(failure.message))), [request]);
@@ -322,6 +386,7 @@ export default function PwpSettingsPage() {
             <TableCell style={{ width: '25%' }}>{t('Wage rate')}</TableCell>
             <TableCell style={{ width: '25%' }}>{t('Working-day limits (per member)')}</TableCell>
             <TableCell style={{ width: '22%' }}>{t('Programme months')}</TableCell>
+            <TableCell>{t('CMC / LSP rates')}</TableCell>
           </TableRow></TableHead>
           <TableBody>
             {programmes.map((programme) => <TableRow key={programme.id} hover selected={selection.has(programme.id)}>
@@ -363,12 +428,22 @@ export default function PwpSettingsPage() {
                     onClick={() => setMonths(programme)}>{t(programme.months.length ? 'Manage' : 'Set up')}</Button>
                 </div>
               </TableCell>
+              <TableCell>
+                {['CMC', 'LSP'].map((kind) => {
+                  const current = (programme.staff_rates || []).find((row) => row.kind === kind && row.started);
+                  return <Typography key={kind} variant="body2">
+                    {kind}: {current ? t('TZS {amount} a day', { amount: formatMoney(current.daily_rate) }) : '—'}
+                  </Typography>;
+                })}
+                <Link component="button" variant="caption" onClick={() => setStaffRates(programme)}>{t('Set rates')}</Link>
+              </TableCell>
             </TableRow>)}
           </TableBody>
         </Table>
       </>}
     </Section>
     <RatesDialog request={request} programme={rates} onClose={() => setRates(null)} onChanged={load} />
+    <StaffRatesDialog request={request} programme={staffRates} onClose={() => setStaffRates(null)} onChanged={load} />
     <MonthsDialog request={request} programme={months} onClose={() => setMonths(null)} onChanged={load} />
     <SettingDialog request={request} editing={editing} onClose={() => setEditing(null)}
       onSaved={(message) => { setEditing(null); selection.clear(); setNotice(message); load(); }} />

@@ -10,6 +10,7 @@ import {
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import SubprojectParticipants from '../components/SubprojectParticipants';
+import SubprojectStaff from '../components/SubprojectStaff';
 import CaptureSubprojectDialog from '../components/CaptureSubprojectDialog';
 import {
   Confirm, EventHistory, Fact, FlowStepper, Notice, ReturnedNote, ReviewActions, STATUS, Section, StatusChip, formatDate,
@@ -233,12 +234,14 @@ export default function SubprojectPage({ match }) {
           style={{ borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
           <Tab value="details" label={t('Subproject')} />
           <Tab value="participants" label={`${t('Participants')} (${(spd.participants || 0).toLocaleString()})`} />
+          <Tab value="staff" label={`${t('Committee & LSPs')}${spd.cmc ? '' : ' ·'}`} />
           <Tab value="musters" label={`${t('Muster rolls')} (${spd.muster_rolls.length})`} />
           <Tab value="history" label={t('History')} />
         </Tabs>
         <div className={classes.body}>
           {current === 'details' && <Details request={request} spd={spd} onChanged={load} onEdit={() => setEditing(true)} />}
           {current === 'participants' && <SubprojectParticipants request={request} spd={spd} onChanged={load} />}
+          {current === 'staff' && <SubprojectStaff request={request} spd={spd} onChanged={load} />}
           {current === 'musters' && <MusterRolls request={request} spd={spd}
             openMuster={(roll) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [roll.id])} />}
           {current === 'history' && <EventHistory events={spd.events} />}

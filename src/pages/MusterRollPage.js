@@ -23,6 +23,9 @@ import { ROUTE_MUSTER_ROLLS, ROUTE_REF_SUBPROJECT } from '../constants';
 const MUSTER = `query PwpMuster($id: UUID!) { pwpMuster(musterId: $id) }`;
 const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { executePwp(action: $action, data: $data) { result } }`;
 const ABSENT = 'ABSENT';
+const STAFF_POSITION = {
+  CHAIR: 'Chair', SECRETARY: 'Secretary', TREASURER: 'Treasurer', MEMBER: 'Member',
+};
 const OPEN = ['DRAFT', 'RETURNED'];
 /** A replacement works from the day they join, a leaving member until the day before they leave. */
 const activeOn = (member, day) => !day || ((!member.joined_on || day >= member.joined_on) && (!member.exited_on || day < member.exited_on));
@@ -66,7 +69,11 @@ function DailyAttendance({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const editable = muster.permissions.capture && OPEN.includes(muster.status) && !muster.payroll_id;
+  const editable = (muster.permissions.capture || muster.permissions.lsp_capture) && OPEN.includes(muster.status)
+    && !muster.payroll_id;
+  // the approved committee's members and the assigned LSPs (SRS FR 3.1.11), recorded present or absent each day
+  const people = muster.staff?.people || [];
+  const [staffChoices, setStaffChoices] = useState({});
 
   useEffect(() => {
     const date = day?.date || muster.suggested_date || '';
@@ -76,6 +83,11 @@ function DailyAttendance({
       recorded[record.enrollment_id] = { choice: record.present ? record.worker_id : ABSENT, remarks: record.remarks };
     });
     setChoices(recorded);
+    const staffRecorded = {};
+    (muster.staff?.attendance || []).filter((record) => record.date === day?.date).forEach((record) => {
+      staffRecorded[record.individual_id] = { present: record.present, remarks: record.remarks };
+    });
+    setStaffChoices(staffRecorded);
     setError('');
   }, [muster, day]);
 
@@ -84,6 +96,8 @@ function DailyAttendance({
   const idle = muster.households.filter((household) => !households.includes(household));
   const recordedCount = households.filter((household) => choices[household.enrollment_id]?.choice).length;
   const presentCount = households.filter((household) => (choices[household.enrollment_id]?.choice || ABSENT) !== ABSENT).length;
+  const staffRecordedCount = people.filter((person) => typeof staffChoices[person.id]?.present === 'boolean').length;
+  const setStaff = (id, change) => setStaffChoices((old) => ({ ...old, [id]: { ...old[id], ...change } }));
   const set = (enrollmentId, change) => setChoices((old) => ({ ...old, [enrollmentId]: { ...old[enrollmentId], ...change } }));
   const [year, month] = [muster.year, String(muster.month).padStart(2, '0')];
   const lastOfMonth = new Date(muster.year, muster.month, 0).getDate();
@@ -104,6 +118,9 @@ function DailyAttendance({
               worker_id: choice === ABSENT ? null : choice, remarks: remarks || '',
             };
           }),
+          staff_entries: people.filter((person) => typeof staffChoices[person.id]?.present === 'boolean').map((person) => ({
+            individual_id: person.id, present: staffChoices[person.id].present, remarks: staffChoices[person.id].remarks || '',
+          })),
         },
       });
       const next = complete && selected < muster.maximum_days ? selected + 1 : selected;
@@ -116,13 +133,22 @@ function DailyAttendance({
       setError(pwpMessage(failure.message));
     } finally { setBusy(false); }
   };
-  const markRestAbsent = () => setChoices((old) => {
-    const next = { ...old };
-    households.forEach((household) => {
-      if (!next[household.enrollment_id]?.choice) next[household.enrollment_id] = { ...next[household.enrollment_id], choice: ABSENT };
+  const markRestAbsent = () => {
+    setChoices((old) => {
+      const next = { ...old };
+      households.forEach((household) => {
+        if (!next[household.enrollment_id]?.choice) next[household.enrollment_id] = { ...next[household.enrollment_id], choice: ABSENT };
+      });
+      return next;
     });
-    return next;
-  });
+    setStaffChoices((old) => {
+      const next = { ...old };
+      people.forEach((person) => {
+        if (typeof next[person.id]?.present !== 'boolean') next[person.id] = { ...next[person.id], present: false };
+      });
+      return next;
+    });
+  };
 
   if (!muster.households.length) return <Typography color="textSecondary">{t('The participant list has no active households.')}</Typography>;
   return <>
@@ -193,21 +219,56 @@ function DailyAttendance({
         </TableBody>
       </Table>
     </div>
+    {!!people.length && <div style={{ overflowX: 'auto', marginTop: 16 }}>
+      <Typography variant="subtitle2" gutterBottom>
+        {t('Committee and LSPs')} · {t('{recorded} of {count} recorded', { recorded: staffRecordedCount, count: people.length })}
+      </Typography>
+      <Table size="small">
+        <TableHead><TableRow>
+          <TableCell>{t('Name')}</TableCell><TableCell>{t('Role')}</TableCell><TableCell>{t('Attendance')}</TableCell>
+          <TableCell style={{ width: 260 }}>{t('Remarks')}</TableCell>
+        </TableRow></TableHead>
+        <TableBody>
+          {people.map((person) => {
+            const entry = staffChoices[person.id] || {};
+            const value = typeof entry.present === 'boolean' ? String(entry.present) : '';
+            return <TableRow key={person.id} selected={!value && editable && staffRecordedCount > 0}>
+              <TableCell style={{ whiteSpace: 'nowrap' }}>{personName(person)}</TableCell>
+              <TableCell>{person.kind === 'LSP' ? t('LSP') : `${t('CMC')} · ${t(STAFF_POSITION[person.position] || 'Member')}`}</TableCell>
+              <TableCell>
+                <RadioGroup row value={value} onChange={(event) => setStaff(person.id, { present: event.target.value === 'true' })}>
+                  <FormControlLabel value="true" disabled={!editable} control={<Radio color="primary" size="small" />} label={t('Present')} />
+                  <FormControlLabel value="false" disabled={!editable} control={<Radio size="small" />} label={t('Absent')} />
+                </RadioGroup>
+              </TableCell>
+              <TableCell>
+                <TextField fullWidth size="small" placeholder={t('Optional')} value={entry.remarks || ''} disabled={!editable}
+                  inputProps={{ maxLength: 1000, 'aria-label': t('Remarks for {code}', { code: personName(person) }) }}
+                  onChange={(event) => setStaff(person.id, { remarks: event.target.value })} />
+              </TableCell>
+            </TableRow>;
+          })}
+        </TableBody>
+      </Table>
+    </div>}
     {editable && <Paper variant="outlined" style={{
       display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12,
       padding: '8px 16px', marginTop: 16, background: 'rgba(0,0,0,0.02)',
     }}>
-      <Button disabled={busy || recordedCount === households.length} onClick={markRestAbsent}>{t('Mark the rest absent')}</Button>
+      <Button disabled={busy || (recordedCount === households.length && staffRecordedCount === people.length)}
+        onClick={markRestAbsent}>{t('Mark the rest absent')}</Button>
       <div style={{ display: 'flex', gap: 8 }}>
-        <Button variant="outlined" color="primary" disabled={busy || !workDate || !recordedCount} onClick={() => save(false)}>
+        <Button variant="outlined" color="primary" disabled={busy || !workDate || !(recordedCount + staffRecordedCount)}
+          onClick={() => save(false)}>
           {t('Save progress')}
         </Button>
-        <Button variant="contained" color="primary" disabled={busy || !workDate || recordedCount < households.length}
+        <Button variant="contained" color="primary"
+          disabled={busy || !workDate || recordedCount < households.length || staffRecordedCount < people.length}
           onClick={() => save(true)}>{day?.status === 'COMPLETED' ? t('Save Day {number}', { number: selected })
             : t('Complete Day {number}', { number: selected })}</Button>
       </div>
     </Paper>}
-    {!editable && OPEN.includes(muster.status) && !muster.permissions.capture && <Typography color="textSecondary" style={{ marginTop: 12 }}>
+    {!editable && OPEN.includes(muster.status) && !muster.permissions.capture && !muster.permissions.lsp_capture && <Typography color="textSecondary" style={{ marginTop: 12 }}>
       {t('Waiting for a facilitator to record attendance.')}
     </Typography>}
   </>;
@@ -219,6 +280,11 @@ function AttendanceGrid({ muster }) {
   const byDate = useMemo(() => {
     const result = {};
     muster.attendance.forEach((record) => { result[`${record.date}|${record.enrollment_id}`] = record; });
+    return result;
+  }, [muster]);
+  const staffByDate = useMemo(() => {
+    const result = {};
+    (muster.staff?.attendance || []).forEach((record) => { result[`${record.date}|${record.individual_id}`] = record; });
     return result;
   }, [muster]);
   const days = muster.days.filter((day) => day.date);
@@ -248,6 +314,20 @@ function AttendanceGrid({ muster }) {
             <TableCell align="right">{formatMoney(worked * Number(muster.daily_wage))}</TableCell>
           </TableRow>;
         }))}
+        {(muster.staff?.people || []).map((person, index) => {
+          const marks = days.map((day) => staffByDate[`${day.date}|${person.id}`]);
+          const worked = marks.filter((record) => record?.present).length;
+          const rate = person.kind === 'LSP' ? muster.staff.lsp_daily_wage : muster.staff.cmc_daily_wage;
+          return <TableRow key={`staff-${person.id}`} style={index === 0 ? { borderTop: '2px solid rgba(0,0,0,0.12)' } : undefined}>
+            <TableCell>{person.kind === 'LSP' ? t('LSP') : t('CMC')}</TableCell>
+            <TableCell style={{ whiteSpace: 'nowrap' }}>{personName(person)}</TableCell>
+            {marks.map((record, i) => <TableCell key={days[i].number} align="center" title={record?.remarks || undefined}
+              style={{ color: record?.present ? '#2e7d32' : '#9e9e9e', fontWeight: record?.present ? 600 : 400 }}>
+              {!record ? '' : record.present ? '✓' : '–'}</TableCell>)}
+            <TableCell align="right">{worked}</TableCell>
+            <TableCell align="right">{rate == null ? '—' : formatMoney(worked * Number(rate))}</TableCell>
+          </TableRow>;
+        })}
       </TableBody>
     </Table>
     <Typography variant="caption" color="textSecondary">{t('✓ worked · – household absent · hover a mark to see remarks')}</Typography>
@@ -356,6 +436,9 @@ export default function MusterRollPage({ match }) {
           <Fact label={t('Present days · amount')} md={3}>
             {muster.present_days.toLocaleString()} · TZS {formatMoney(muster.amount)}
           </Fact>
+          {!!muster.staff?.people?.length && <Fact label={t('Committee and LSPs · amount')} md={3}>
+            {['CMC', 'LSP'].map((kind) => `${kind} ${muster.staff.totals[kind].present_days} · TZS ${muster.staff.totals[kind].amount == null ? '—' : formatMoney(muster.staff.totals[kind].amount)}`).join(' · ')}
+          </Fact>}
           <Fact label={t('Daily wage · limits per member')} md={3}>
             TZS {formatMoney(muster.daily_wage)} · {t('{month} days a month, {total} in all', { month: muster.maximum_monthly_days, total: muster.maximum_total_days })}
           </Fact>
