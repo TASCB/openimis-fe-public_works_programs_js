@@ -7,7 +7,9 @@ import {
 import {
   Helmet, historyPush, useHistory, useModulesManager,
 } from '@openimis/fe-core';
+import { Print } from '@material-ui/icons';
 import usePwpRequest from '../hooks/usePwpRequest';
+import { printMusterRoll } from '../components/pwpPrint';
 import {
   Confirm, EventHistory, Fact, Notice, ReturnedNote, ReviewActions, Section, StatusChip, formatMoney, signatures,
   formatMonth, personName, pwpMessage, useStyles, useT,
@@ -425,7 +427,9 @@ export default function MusterRollPage({ match }) {
     {!error && !muster && <CircularProgress size={24} style={{ margin: 24 }} />}
     {muster && <>
       <Section title={`${t('Muster roll')} · ${muster.programme_month ? `${t('Month {number}', { number: muster.programme_month })} · ` : ''}${formatMonth(muster.year, muster.month)}`}
-        subtitle={`${muster.spd.name} · ${muster.spd.programme.code} · ${muster.spd.place.slice(0, 2).join(', ')}`} back={back}>
+        subtitle={`${muster.spd.name} · ${muster.spd.programme.code} · ${muster.spd.place.slice(0, 2).join(', ')}`} back={back}
+        actions={<Grid item><Button variant="outlined" startIcon={<Print />} disabled={!muster.days.some((day) => day.date)}
+          onClick={() => printMusterRoll(muster, t)}>{t('Print')}</Button></Grid>}>
         <Grid container spacing={2}>
           <Fact label={t('Status')} md={3}><StatusChip status={muster.status} /></Fact>
           <Fact label={t('Working days')} md={3}>

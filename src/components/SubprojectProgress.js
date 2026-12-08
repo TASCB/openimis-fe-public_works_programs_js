@@ -9,6 +9,7 @@ import {
   Confirm, Fact, Notice, ReturnedNote, ReviewActions, StatusChip, formatDate, formatMoney, formatMonth, pwpMessage,
   signatures, useT,
 } from './pwpUi';
+import { printProgressReport } from './pwpPrint';
 
 /*
  * A subproject's work after approval (SRS FR 3.1.22-3.1.27): site photos (a baseline before work, then one at each
@@ -410,6 +411,10 @@ export default function SubprojectProgress({ request, spd, onChanged }) {
       <Fact label={t('Committee and LSP days')}>{progress.to_date.staff_days.toLocaleString()}</Fact>
       <Fact label={t('Paid to date')}>TZS {formatMoney(progress.to_date.amount_paid)}</Fact>
     </Grid>
+    {status !== 'NOT_STARTED' && <Button size="small" startIcon={<Print />} style={{ marginTop: 8 }}
+      onClick={() => { if (!printProgressReport(spd, t)) setError(t('Allow pop-ups for this site to print the report.')); }}>
+      {t('Print progress report')}
+    </Button>}
 
     <Typography variant="subtitle1" style={{ marginTop: 24 }}>{t('Site photos')}</Typography>
     {!progress.has_baseline && <Typography variant="body2" style={{ color: '#e65100' }} gutterBottom>

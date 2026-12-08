@@ -4,7 +4,7 @@
 import React from 'react';
 import flatten from 'flat';
 import {
-  Assignment, Build, Category, Dashboard, EventNote, People, Room, Work,
+  Assessment, Assignment, Build, Category, Dashboard, EventNote, People, Room, Work,
 } from '@material-ui/icons';
 import { FormattedMessage } from '@openimis/fe-core';
 import messages_en from './translations/en.json';
@@ -24,6 +24,7 @@ import MusterRollPage from './pages/MusterRollPage';
 import MusterRollsPage from './pages/MusterRollsPage';
 import HubPage from './pages/HubPage';
 import LspsPage from './pages/LspsPage';
+import ReportsPage from './pages/ReportsPage';
 import CreateProjectPage from './pages/CreateProjectPage';
 import WorkAttendancesPage from './pages/WorkAttendancesPage';
 import WorkAttendancePage from './pages/WorkAttendancePage';
@@ -69,6 +70,7 @@ import {
   RIGHT_WORK_ATTENDANCE_SEARCH,
   ROUTE_ACTIVITY_TYPES,
   ROUTE_LSPS,
+  ROUTE_REPORTS,
   ROUTE_CREATE_PROJECT,
   ROUTE_PROJECT_ACTIVITIES,
   ROUTE_PROJECT_ACTIVITY,
@@ -116,6 +118,7 @@ const DEFAULT_CONFIG = {
     { path: ROUTE_SECTORS, component: SectorsPage },
     { path: ROUTE_HUB, component: HubPage },
     { path: ROUTE_LSPS, component: LspsPage },
+    { path: ROUTE_REPORTS, component: ReportsPage },
     { path: ROUTE_MUSTER_ROLLS, component: MusterRollsPage },
     { path: `${ROUTE_MUSTER_ROLL}/:muster_uuid`, component: MusterRollPage },
     { path: `${ROUTE_SUBPROJECT}/:spd_uuid`, component: SubprojectPage },
@@ -181,6 +184,13 @@ const DEFAULT_CONFIG = {
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH)
         && [RIGHT_PWP_CMC_LSP_MANAGE, RIGHT_PWP_CAPTURE].some((right) => rights.includes(right)),
       id: 'publicWorksPrograms.lsps',
+    },
+    {
+      text: <FormattedMessage module={MODULE_NAME} id="menu.reports" />,
+      icon: <Assessment />,
+      route: `/${ROUTE_REPORTS}`,
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      id: 'publicWorksPrograms.reports',
     },
     {
       text: <FormattedMessage module={MODULE_NAME} id="menu.settings" />,
