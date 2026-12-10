@@ -112,7 +112,7 @@ function Candidates({
 
   return <>
     <TextField label={t('Search household code or member name')} value={searchText} style={{ minWidth: 360 }}
-      onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />
+      onChange={(event) => setSearchText(event.target.value)} />
     {list.error && <Typography role="alert" color="error" style={{ marginTop: 8 }}>{list.error}</Typography>}
     <div style={{ overflowX: 'auto', marginTop: 16 }}>
       <Table size="small">

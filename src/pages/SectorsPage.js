@@ -126,17 +126,15 @@ function ProposeDialog({
       <DialogContentText>{t('Another user must approve it before it takes effect.')}</DialogContentText>
       <Grid container spacing={1}>
         <Grid item xs={12} md={4}>
-          <TextField fullWidth variant="outlined" margin="dense" label={t('Code')} value={values.code}
-            InputLabelProps={{ shrink: true }} inputProps={{ maxLength: 32, style: { textTransform: 'uppercase' } }}
+          <TextField fullWidth margin="dense" label={t('Code')} value={values.code} inputProps={{ maxLength: 32, style: { textTransform: 'uppercase' } }}
             onChange={set('code')} placeholder="ROADS" />
         </Grid>
         <Grid item xs={12} md={8}>
-          <TextField fullWidth variant="outlined" margin="dense" label={t('Name')} value={values.name}
-            InputLabelProps={{ shrink: true }} inputProps={{ maxLength: 100 }} onChange={set('name')} placeholder={t('Roads')} />
+          <TextField fullWidth margin="dense" label={t('Name')} value={values.name} inputProps={{ maxLength: 100 }} onChange={set('name')} placeholder={t('Roads')} />
         </Grid>
         <Grid item xs={12}>
-          <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Description (optional)')}
-            value={values.description} InputLabelProps={{ shrink: true }} onChange={set('description')} />
+          <TextField fullWidth multiline rows={2} margin="dense" label={t('Description (optional)')}
+            value={values.description} onChange={set('description')} />
         </Grid>
         <Grid item xs={12}>
           <DataSheetEditor fields={values.data_sheet_fields}
@@ -148,8 +146,8 @@ function ProposeDialog({
               onChange={(event) => setValues({ ...values, is_active: event.target.checked })} />} />
         </Grid>}
         <Grid item xs={12}>
-          <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Note for the reviewer (optional)')}
-            value={values.note} InputLabelProps={{ shrink: true }} onChange={set('note')} />
+          <TextField fullWidth multiline rows={2} margin="dense" label={t('Note for the reviewer (optional)')}
+            value={values.note} onChange={set('note')} />
         </Grid>
       </Grid>
       {unchanged && <Typography variant="caption" color="textSecondary">{t('Change at least one value.')}</Typography>}
@@ -232,7 +230,7 @@ function PendingChange({
       <DialogTitle>{t('Return the proposal')}</DialogTitle>
       <DialogContent>
         <DialogContentText>{t('Explain what {name} must change. The sector list stays as it is.', { name: change.submitted_by })}</DialogContentText>
-        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label={t('Comments')} value={comment}
+        <TextField autoFocus fullWidth multiline rows={3} label={t('Comments')} value={comment}
           onChange={(event) => setComment(event.target.value)} />
         {error && <Typography role="alert" color="error">{error}</Typography>}
       </DialogContent>
@@ -323,8 +321,8 @@ function BulkStatusDialog({
         {bulk.sectors.map((sector) => sector.name).join(', ')}.{' '}
         {t('Each becomes a proposal another user must approve; until then the sectors stay as they are.')}
       </DialogContentText>
-      <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Note for the reviewer (optional)')}
-        value={note} InputLabelProps={{ shrink: true }} onChange={(event) => setNote(event.target.value)} />
+      <TextField fullWidth multiline rows={2} margin="dense" label={t('Note for the reviewer (optional)')}
+        value={note} onChange={(event) => setNote(event.target.value)} />
       {error && <Typography role="alert" color="error">{error}</Typography>}
     </DialogContent>
     <DialogActions>

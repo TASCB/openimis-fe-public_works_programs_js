@@ -6,6 +6,7 @@ import {
 } from '@material-ui/core';
 import { useHistory, useModulesManager, graphqlWithVariables } from '@openimis/fe-core';
 import PwpHouseholdRegistration from '../components/PwpHouseholdRegistration';
+import { pinnedLabel } from '../components/pwpUi';
 
 const QUERY = `query PwpWorkspace($programmeId: UUID, $spdId: UUID, $musterId: UUID, $search: String, $offset: Int, $benefitPlanId: UUID) {
   pwpWorkspace(programmeId: $programmeId, spdId: $spdId, musterId: $musterId, search: $search, offset: $offset, benefitPlanId: $benefitPlanId)
@@ -15,8 +16,8 @@ const MUTATION = `mutation ExecutePwp($action: String!, $data: GenericScalar!) {
 }`;
 
 function Field({ label, value, onChange, children, ...props }) {
-  return <TextField fullWidth margin="normal" variant="outlined" label={label} value={value ?? ''}
-    onChange={(event) => onChange(event.target.value)} InputLabelProps={{ shrink: true }} {...props}>{children}</TextField>;
+  return <TextField fullWidth margin="normal" label={label} value={value ?? ''} InputLabelProps={pinnedLabel(props.type)}
+    onChange={(event) => onChange(event.target.value)} {...props}>{children}</TextField>;
 }
 
 const emptyProgramme = { code: "PWP", name: "Public Works" };

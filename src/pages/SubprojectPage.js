@@ -130,19 +130,18 @@ function MusterRolls({ spd, request, openMuster }) {
     </Typography>}
     {canCreate && <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
       {spd.has_programme_months
-        ? <TextField select variant="outlined" margin="dense" label={t('Programme month')} value={period} style={{ minWidth: 240 }}
-          InputLabelProps={{ shrink: true }} disabled={!spd.programme_months.length}
+        ? <TextField select margin="dense" label={t('Programme month')} value={period} style={{ minWidth: 240 }} disabled={!spd.programme_months.length}
           helperText={spd.programme_months.length ? ' ' : t('No active programme month falls within this subproject.')}
           onChange={(event) => { setPeriod(event.target.value); setWorkingDays(''); }}>
           {spd.programme_months.map((month) => <MenuItem key={month.id} value={month.period}>
             {t('Month {number}', { number: month.number })} · {formatMonth(Number(month.period.slice(0, 4)), Number(month.period.slice(5, 7)))}
           </MenuItem>)}
         </TextField>
-        : <TextField type="month" variant="outlined" margin="dense" label={t('Attendance month')} value={period}
+        : <TextField type="month" margin="dense" label={t('Attendance month')} value={period}
           InputLabelProps={{ shrink: true }} inputProps={{ min: spd.start_date.slice(0, 7), max: spd.end_date.slice(0, 7) }}
           onChange={(event) => { setPeriod(event.target.value); setWorkingDays(''); }} />}
-      <TextField type="number" variant="outlined" margin="dense" label={t('Working days')} value={workingDays}
-        style={{ width: 160 }} InputLabelProps={{ shrink: true }} disabled={!period}
+      <TextField type="number" margin="dense" label={t('Working days')} value={workingDays}
+        style={{ width: 160 }} disabled={!period}
         placeholder={allowed ? String(allowed) : ''} inputProps={{ min: 1, max: allowed || 31 }}
         helperText={allowed ? t('Up to {count}', { count: allowed }) : ' '} onChange={(event) => setWorkingDays(event.target.value)} />
       <Button variant="contained" color="primary" onClick={() => setConfirming(true)}

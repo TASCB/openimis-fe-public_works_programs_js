@@ -3,7 +3,9 @@ import React, { useEffect, useState } from 'react';
 import {
   Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField, Typography,
 } from '@material-ui/core';
-import { formatDate, pwpMessage, useT } from './pwpUi';
+import {
+  formatDate, pinnedLabel, pwpMessage, useT,
+} from './pwpUi';
 
 const LOCATIONS = `query PwpSpdLocations($id: UUID!) { pwpSpdLocations(programmeId: $id) }`;
 const SECTORS = `query PwpSectors { pwpSectors }`;
@@ -17,8 +19,8 @@ function Field({
   label, value, onChange, md = 6, ...props
 }) {
   return <Grid item xs={12} md={md}>
-    <TextField fullWidth variant="outlined" margin="dense" label={label} value={value ?? ''}
-      InputLabelProps={{ shrink: true }} onChange={(event) => onChange(event.target.value)} {...props} />
+    <TextField fullWidth margin="dense" label={label} value={value ?? ''} InputLabelProps={pinnedLabel(props.type)}
+      onChange={(event) => onChange(event.target.value)} {...props} />
   </Grid>;
 }
 

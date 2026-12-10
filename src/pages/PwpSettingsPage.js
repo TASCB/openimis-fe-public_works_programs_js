@@ -11,7 +11,7 @@ import { Alert } from '@material-ui/lab';
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatMoney, formatMonth, pwpMessage,
+  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatMoney, formatMonth, pinnedLabel, pwpMessage,
   useSelection, useStyles, useT,
 } from '../components/pwpUi';
 
@@ -113,8 +113,8 @@ function SettingDialog({
       </DialogContentText>
       <Grid container spacing={1}>
         {kind.fields.map(([key, label, inputProps, type]) => <Grid item xs={12} md={kind.fields.length > 1 ? 6 : 12} key={key}>
-          <TextField fullWidth type={type || 'number'} variant="outlined" margin="dense" label={t(label)} value={values[key] ?? ''}
-            InputLabelProps={{ shrink: true }} inputProps={inputProps}
+          <TextField fullWidth type={type || 'number'} margin="dense" label={t(label)} value={values[key] ?? ''}
+            inputProps={inputProps} InputLabelProps={pinnedLabel(type)}
             onChange={(event) => setValues({ ...values, [key]: event.target.value })} />
         </Grid>)}
       </Grid>
@@ -289,12 +289,11 @@ function MonthsDialog({
       </Table>}
       <Grid container spacing={1} alignItems="center" style={{ marginTop: 12 }}>
         <Grid item xs={4} md={2}>
-          <TextField fullWidth type="number" variant="outlined" margin="dense" label={t('Month no.')} value={adding.number}
-            InputLabelProps={{ shrink: true }} inputProps={{ min: 1, max: 120 }}
+          <TextField fullWidth type="number" margin="dense" label={t('Month no.')} value={adding.number} inputProps={{ min: 1, max: 120 }}
             onChange={(event) => setAdding({ ...adding, number: event.target.value })} />
         </Grid>
         <Grid item xs={8} md={4}>
-          <TextField fullWidth type="month" variant="outlined" margin="dense" label={t('Calendar month')} value={adding.period}
+          <TextField fullWidth type="month" margin="dense" label={t('Calendar month')} value={adding.period}
             InputLabelProps={{ shrink: true }} onChange={(event) => setAdding({ ...adding, period: event.target.value })} />
         </Grid>
         <Grid item>

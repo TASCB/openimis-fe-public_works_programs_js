@@ -56,8 +56,8 @@ function OtherHouseholdPicker({
     .filter((member) => member.able && !member.busy && !member.listed)
     .map((member) => ({ ...member, household: household.code })));
   return <>
-    <TextField fullWidth size="small" variant="outlined" margin="dense" label={t('Search household code or member name')}
-      value={search} onChange={(event) => setSearch(event.target.value)} InputLabelProps={{ shrink: true }} />
+    <TextField fullWidth size="small" margin="dense" label={t('Search household code or member name')}
+      value={search} onChange={(event) => setSearch(event.target.value)} />
     {!rows && <CircularProgress size={20} />}
     {rows && !options.length && <Typography variant="body2" color="textSecondary">
       {search ? t('Nobody available matches this search.') : t('No other programme household here has anyone available.')}
@@ -123,13 +123,12 @@ export function ChangeDialog({
       </DialogContentText>
       <Grid container spacing={1}>
         <Grid item xs={12} md={6}>
-          <TextField select fullWidth variant="outlined" margin="dense" label={t('Reason')} value={values.reason || ''}
-            InputLabelProps={{ shrink: true }} onChange={(event) => set('reason', event.target.value)}>
+          <TextField select fullWidth margin="dense" label={t('Reason')} value={values.reason || ''} onChange={(event) => set('reason', event.target.value)}>
             {Object.entries(REASONS).map(([key, label]) => <MenuItem key={key} value={key}>{t(label)}</MenuItem>)}
           </TextField>
         </Grid>
         <Grid item xs={12} md={6}>
-          <TextField fullWidth type="date" variant="outlined" margin="dense" label={t('Leaves from (effective date)')}
+          <TextField fullWidth type="date" margin="dense" label={t('Leaves from (effective date)')}
             value={values.effective_date || ''} InputLabelProps={{ shrink: true }}
             inputProps={{ min: spd.start_date, max: spd.end_date }} onChange={(event) => set('effective_date', event.target.value)} />
         </Grid>
@@ -151,8 +150,8 @@ export function ChangeDialog({
         <OtherHouseholdPicker request={request} spd={spd} day={values.effective_date} value={values.replacement_id}
           onChange={(id) => set('replacement_id', id)} />
       </div>}
-      <TextField fullWidth multiline rows={2} variant="outlined" margin="dense" label={t('Note for the reviewers (optional)')}
-        value={values.note || ''} InputLabelProps={{ shrink: true }} onChange={(event) => set('note', event.target.value)} />
+      <TextField fullWidth multiline rows={2} margin="dense" label={t('Note for the reviewers (optional)')}
+        value={values.note || ''} onChange={(event) => set('note', event.target.value)} />
       {error && <Typography role="alert" color="error">{error}</Typography>}
     </DialogContent>
     <DialogActions>

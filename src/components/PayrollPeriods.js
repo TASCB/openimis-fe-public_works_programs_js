@@ -45,7 +45,7 @@ function GenerateDialog({
   }, [period, request]);
   if (!period) return null;
   const select = (key, text, items, optional) => <Grid item xs={12} md={6}>
-    <TextField select fullWidth variant="outlined" margin="dense" label={text} value={values[key] || ''}
+    <TextField select fullWidth margin="dense" label={text} value={values[key] || ''}
       InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: optional }} disabled={!options}
       helperText={options && !items.length && !optional ? t('None available') : ' '}
       onChange={(event) => setValues({ ...values, [key]: event.target.value })}>

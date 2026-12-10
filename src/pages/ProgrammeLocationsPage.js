@@ -61,7 +61,7 @@ function LocationBrowser({ request, selected, onToggle }) {
   }, [request, parent, search]);
 
   return <Paper variant="outlined" style={{ padding: 12 }}>
-    <TextField fullWidth size="small" variant="outlined" label={t('Find a location by name')} value={searchText}
+    <TextField fullWidth size="small" label={t('Find a location by name')} value={searchText}
       onChange={(event) => setSearchText(event.target.value)} />
     {!search && <Breadcrumbs style={{ margin: '12px 4px 4px' }}>
       <Link component="button" variant="body2" onClick={() => setTrail([])}>{t('All')}</Link>
@@ -141,7 +141,7 @@ function ProposeChange({ request, details, onDone }) {
         <Typography variant="subtitle2" gutterBottom>{t('Chosen locations')} ({chosen.size})</Typography>
         <LocationChips locations={[...chosen.values()]} color="primary" onDelete={toggle}
           empty="None chosen yet. Tick locations on the left." />
-        <TextField fullWidth multiline rows={2} variant="outlined" margin="normal" label={t('Note for the reviewer (optional)')}
+        <TextField fullWidth multiline rows={2} margin="normal" label={t('Note for the reviewer (optional)')}
           value={note} onChange={(event) => setNote(event.target.value)} />
         {error && <Typography role="alert" color="error" gutterBottom>{error}</Typography>}
         <Button variant="contained" color="primary" disabled={busy || !chosen.size || unchanged} onClick={submit}>
@@ -212,7 +212,7 @@ function PendingChange({ request, change, permissions, onDone }) {
       <DialogTitle>{t('Return the change')}</DialogTitle>
       <DialogContent>
         <DialogContentText>{t('Explain what {name} must change. The approved locations stay in effect.', { name: change.submitted_by })}</DialogContentText>
-        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label={t('Comments')} value={comment}
+        <TextField autoFocus fullWidth multiline rows={3} label={t('Comments')} value={comment}
           onChange={(event) => setComment(event.target.value)} />
         {error && <Typography role="alert" color="error">{error}</Typography>}
       </DialogContent>

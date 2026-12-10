@@ -177,7 +177,7 @@ export default function LspsPage() {
         onClick={() => setEditing({})}>{t('Register an LSP')}</Button></Grid>}>
       <Notice error={error} notice={notice} />
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
-        <TextField margin="dense" variant="outlined" label={t('Search by name, phone or NIN')} value={search}
+        <TextField margin="dense" label={t('Search by name, phone or NIN')} value={search}
           onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
         <FormControlLabel control={<Switch checked={inactive} onChange={(event) => { setInactive(event.target.checked); setPage(0); }} />}
           label={t('Show inactive')} />

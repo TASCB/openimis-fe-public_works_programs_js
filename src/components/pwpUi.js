@@ -22,6 +22,11 @@ import { ChevronLeft, InboxOutlined } from '@material-ui/icons';
  */
 export const TEXT_PREFIX = 'pwp:';
 
+// Text fields use the standard openIMIS floating label. Date, month and time inputs always show the browser's own
+// placeholder, so their label stays above the field instead of floating over it.
+const PINNED_LABEL_TYPES = ['date', 'month', 'time', 'datetime-local'];
+export const pinnedLabel = (type) => (PINNED_LABEL_TYPES.includes(type) ? { shrink: true } : undefined);
+
 export function useT() {
   const intl = useIntl();
   return useCallback((text, values) => intl.formatMessage({ id: `${TEXT_PREFIX}${text}`, defaultMessage: text }, values),
@@ -192,7 +197,7 @@ export function ReviewActions({
       <DialogTitle>{t('Return for correction')}: {what}</DialogTitle>
       <DialogContent>
         <DialogContentText>{t('Explain what must be corrected. It goes back to whoever sent it.')}</DialogContentText>
-        <TextField autoFocus fullWidth multiline rows={3} variant="outlined" label={t('Comments')} value={comment}
+        <TextField autoFocus fullWidth multiline rows={3} label={t('Comments')} value={comment}
           onChange={(event) => setComment(event.target.value)} />
       </DialogContent>
       <DialogActions>

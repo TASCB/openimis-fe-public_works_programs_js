@@ -204,7 +204,7 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
   return <>
     <RegistrationArea area={area} />
     {!benefitPlanId && <TextField label={t('Search household code or member name')} value={searchText} style={{ minWidth: 360 }}
-      onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />}
+      onChange={(event) => setSearchText(event.target.value)} />}
 
     <Paper variant="outlined" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
       gap: 12, padding: '8px 16px', margin: '16px 0', background: 'rgba(0,0,0,0.02)' }}>
@@ -298,7 +298,7 @@ function RegisteredList({ request, programme, refreshKey }) {
   }, true, refreshKey);
   return <>
     <TextField label={t('Search household code')} value={searchText} style={{ minWidth: 320 }}
-      onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />
+      onChange={(event) => setSearchText(event.target.value)} />
     {list.error && <Typography role="alert" color="error">{list.error}</Typography>}
     <div style={{ overflowX: 'auto', marginTop: 16 }}>
       <Table size="small">

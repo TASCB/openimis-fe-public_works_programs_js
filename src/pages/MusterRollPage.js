@@ -157,7 +157,7 @@ function DailyAttendance({
     <DayChips muster={muster} selected={selected} onSelect={(number) => { setNotice(''); setSelected(number); }} />
     <Grid container spacing={2} alignItems="center">
       <Grid item>
-        <TextField type="date" variant="outlined" margin="dense" label={t('Date of Day {number}', { number: selected })} value={workDate}
+        <TextField type="date" margin="dense" label={t('Date of Day {number}', { number: selected })} value={workDate}
           InputLabelProps={{ shrink: true }} inputProps={{ min: minDate, max: maxDate }} disabled={!editable}
           onChange={(event) => setWorkDate(event.target.value)} />
       </Grid>

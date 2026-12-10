@@ -71,7 +71,7 @@ function MusterFilter({ filters, onChangeFilters }) {
     </Grid>
     <Grid item xs={12} md={4} className={classes.item}>
       <TextField fullWidth label={t('Search subproject or village')} value={searchText}
-        onChange={(event) => setSearchText(event.target.value)} InputLabelProps={{ shrink: true }} />
+        onChange={(event) => setSearchText(event.target.value)} />
     </Grid>
   </Grid>;
 }
