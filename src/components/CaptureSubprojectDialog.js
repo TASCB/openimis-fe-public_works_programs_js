@@ -104,7 +104,8 @@ export default function CaptureSubprojectDialog({
   const classes = useStyles();
   const t = useT();
   const [step, setStep] = useState(0);
-  const [programmeId, setProgrammeId] = useState(initialProgramme || '');
+  // set only when the chosen place lies in more than one programme's working area (or fixed when editing)
+  const [chosenProgramme, setChosenProgramme] = useState('');
   const [values, setValues] = useState(EMPTY);
   const [place, setPlace] = useState({
     region: '', district: '', ward: '', village: '',
@@ -113,19 +114,20 @@ export default function CaptureSubprojectDialog({
   const [details, setDetails] = useState({});
   const [files, setFiles] = useState({});
   const [removed, setRemoved] = useState([]);
+  // the places of every programme the subproject could belong to: [{ ...location, programmes: [id] }], and each
+  // programme's financial years
   const [places, setPlaces] = useState({
-    loading: false, locations: [], paas: [], financial_years: [], error: '',
+    loading: false, locations: [], years: {}, error: '',
   });
   const [sectors, setSectors] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reference, setReference] = useState(null);
-  const programme = programmes.find((item) => item.id === programmeId);
 
   useEffect(() => {
     if (!open) return;
     setStep(0);
-    setProgrammeId(spd ? spd.programme.id : initialProgramme || (programmes.length === 1 ? programmes[0].id : ''));
+    setChosenProgramme('');
     setValues(spd ? {
       name: spd.name,
       sector_id: spd.sector_id,
@@ -156,18 +158,35 @@ export default function CaptureSubprojectDialog({
     return () => { active = false; };
   }, [open, request, spd]);
 
+  // Public Works subprojects need no programme choice: the programme is the one whose working area holds the place
+  // kept as a string: the edit page hands over a new programmes array on each render
+  const candidateKey = (spd && spd.programme.id) || initialProgramme || programmes.map((item) => item.id).join(',');
+  const candidates = useMemo(() => candidateKey.split(',').filter(Boolean), [candidateKey]);
   useEffect(() => {
     const none = {
-      loading: false, locations: [], paas: [], financial_years: [], error: '',
+      loading: false, locations: [], years: {}, error: '',
     };
-    if (!open || !programmeId) { setPlaces(none); return undefined; }
+    if (!open || !candidates.length) { setPlaces(none); return undefined; }
     let active = true;
     setPlaces({ ...none, loading: true });
-    request(LOCATIONS, { id: programmeId })
-      .then((data) => active && setPlaces({ ...none, ...data?.pwpSpdLocations }))
+    Promise.all(candidates.map((id) => request(LOCATIONS, { id }).then((data) => [id, data?.pwpSpdLocations || {}])))
+      .then((results) => {
+        if (!active) return;
+        const merged = new Map();
+        results.forEach(([id, data]) => (data.locations || []).forEach((location) => {
+          const key = String(location.id);
+          if (merged.has(key)) merged.get(key).programmes.push(id);
+          else merged.set(key, { ...location, programmes: [id] });
+        }));
+        setPlaces({
+          ...none,
+          locations: [...merged.values()],
+          years: Object.fromEntries(results.map(([id, data]) => [id, data.financial_years || []])),
+        });
+      })
       .catch((failure) => active && setPlaces({ ...none, error: pwpMessage(failure.message) }));
     return () => { active = false; };
-  }, [open, programmeId, request]);
+  }, [open, candidates, request]);
 
   // Region → District → Ward → Village, from the wards and villages the subproject may sit in
   const tree = useMemo(() => {
@@ -188,6 +207,13 @@ export default function CaptureSubprojectDialog({
   const wards = tree.rows.filter((row) => row.type === 'W' && String(row.district?.id) === String(place.district));
   const villages = tree.rows.filter((row) => row.type !== 'W' && String(row.ward?.id) === String(place.ward));
   const locationId = place.village || place.ward;
+  const placeProgrammes = places.locations.find((row) => String(row.id) === String(locationId))?.programmes || [];
+  const programmeId = (spd && spd.programme.id)
+    || (placeProgrammes.length === 1 ? placeProgrammes[0] : placeProgrammes.find((id) => id === chosenProgramme) || '');
+  const programme = programmes.find((item) => item.id === programmeId);
+  // the financial years: the place's programme's, or those of every programme until a place is chosen
+  const financialYears = programmeId ? places.years[programmeId] || []
+    : [...new Set(Object.values(places.years).flat())].sort();
 
   // an edited subproject opens on its own place; a single region or district is chosen for the user
   useEffect(() => {
@@ -266,9 +292,9 @@ export default function CaptureSubprojectDialog({
 
   const problems = [
     // 1. identification
-    (!programmeId && t('Choose the programme.'))
-      || (!locationId && t('Choose the ward (and the village if the subproject sits in one).'))
-      || (!values.financial_year && t('Choose the financial year.'))
+    (!locationId && t('Choose the ward (and the village if the subproject sits in one).'))
+      || (!programmeId && t('Choose the programme.'))
+      || (!financialYears.includes(values.financial_year) && t('Choose the financial year.'))
       || (!values.name.trim() && t('Enter the subproject name.'))
       || (!values.sector_id && t('Choose the sector.'))
       || ((!values.start_date || !values.end_date) && t('Enter the start and end dates.'))
@@ -389,14 +415,10 @@ export default function CaptureSubprojectDialog({
   const identification = <>
     {heading(t('1. Subproject identification'))}
     <Grid container spacing={2}>
-      {(programmes.length > 1 || spd) && <Grid item xs={12}>
-        {select(t('Programme'), programmeId, (value) => { setProgrammeId(value); }, programmes.map((item) => <MenuItem
-          key={item.id} value={item.id}>{item.code} · {item.name}</MenuItem>), { disabled: !!spd })}
-      </Grid>}
       <Grid item xs={12} md={6}>
         {select(t('Region'), place.region, choose('region'), regions.map((node) => <MenuItem key={node.id}
           value={node.id}>{node.name}</MenuItem>), {
-          helperText: places.error || (programmeId && !places.loading && !places.locations.length
+          helperText: places.error || (!places.loading && !places.locations.length
             ? t('No registered programme households in its working PAAs yet. Register households under the programme first.')
             : ' '),
           error: !!places.error,
@@ -420,9 +442,14 @@ export default function CaptureSubprojectDialog({
       </Grid>
       <Grid item xs={12} md={6}>
         {select(t('Financial Year'), values.financial_year, (value) => setValues((old) => ({ ...old, financial_year: value })),
-          (places.financial_years || []).map((year) => <MenuItem key={year} value={year}>{year}</MenuItem>))}
+          financialYears.map((year) => <MenuItem key={year} value={year}>{year}</MenuItem>))}
       </Grid>
-      <Grid item xs={12} md={6} />
+      <Grid item xs={12} md={6}>
+        {/* only when the place lies in the working area of more than one programme */}
+        {!spd && placeProgrammes.length > 1 && select(t('Programme'), programmeId, setChosenProgramme,
+          programmes.filter((item) => placeProgrammes.includes(item.id)).map((item) => <MenuItem key={item.id}
+            value={item.id}>{item.code} · {item.name}</MenuItem>), { helperText: t('This place is in more than one programme.') })}
+      </Grid>
       <Grid item xs={12}>{field(t('Subproject Name'), values.name, set('name'), { inputProps: { maxLength: 255 } })}</Grid>
       <Grid item xs={12} md={6}>
         {select(t('Sector'), values.sector_id, (value) => setValues((old) => ({ ...old, sector_id: value })),
