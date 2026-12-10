@@ -24,8 +24,13 @@ import {
 const SECTORS = `query PwpSectors { pwpSectors(includeInactive: true) }`;
 const EXECUTE = `mutation ExecutePwp($action: String!, $data: GenericScalar!) { executePwp(action: $action, data: $data) { result } }`;
 const EMPTY = {
-  code: '', name: '', description: '', is_active: true, note: '', data_sheet_fields: [],
+  code: '', name: '', description: '', is_active: true, note: '', data_sheet_fields: [], assets: [],
 };
+// a sector's assets: [{ name, unit }]; a name kept before assets had units reads with no unit
+const toAssets = (list) => (list || []).map((item) => (typeof item === 'string' ? { name: item, unit: '' } : item));
+const cleanAssets = (list) => toAssets(list).map((item) => ({ name: item.name.trim(), unit: (item.unit || '').trim() }))
+  .filter((item) => item.name);
+const assetText = (list) => toAssets(list).map((item) => (item.unit ? `${item.name} (${item.unit})` : item.name)).join(', ');
 const FIELD_TYPES = { number: 'Number', text: 'Text', date: 'Date' };
 const blankField = () => ({
   key: '', label: '', type: 'number', unit: '', required: false, output: false,
@@ -34,15 +39,67 @@ const OUTCOME = {
   APPROVED: 'Approved', RETURNED: 'Returned', WITHDRAWN: 'Withdrawn', PENDING: 'Awaiting review',
 };
 const FIELDS = [['code', 'Code'], ['name', 'Name'], ['description', 'Description'], ['is_active', 'Status'],
-  ['data_sheet_fields', 'Data sheet']];
+  ['data_sheet_fields', 'Data sheet'], ['assets', 'Assets']];
 const sheetText = (fields) => (fields || []).map((field) => `${field.label}${field.unit ? ` (${field.unit})` : ''}`
   + `${field.output ? ' ★' : ''}${field.required ? ' *' : ''}`).join(', ');
 const show = (t, key, value) => {
   if (key === 'is_active') return t(value ? 'Active' : 'Inactive');
   if (key === 'data_sheet_fields') return sheetText(value) || '—';
+  if (key === 'assets') return assetText(value) || '—';
   return value || '—';
 };
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const UNITS = ['number', 'km', 'm', 'm²', 'm³', 'ha', 'litres'];
+
+/** The assets a subproject of the sector can plan or create, each with the unit its quantities are counted in. */
+function AssetEditor({ assets, onChange }) {
+  const t = useT();
+  const change = (index, patch) => onChange(assets.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  const names = assets.map((item) => item.name.trim().toLowerCase());
+  return <>
+    <Typography variant="subtitle2" style={{ marginTop: 8 }}>{t('Assets')}</Typography>
+    <Typography variant="caption" color="textSecondary" display="block">
+      {t('What a subproject of this sector can plan or create, and the unit its planned and created quantities are counted in. The data sheet offers these assets.')}
+    </Typography>
+    {!!assets.length && <Table size="small">
+      <TableHead><TableRow>
+        <TableCell>{t('Asset name')}</TableCell><TableCell>{t('Unit')}</TableCell><TableCell />
+      </TableRow></TableHead>
+      <TableBody>
+        {assets.map((item, index) => {
+          const name = item.name.trim().toLowerCase();
+          const twice = !!name && names.indexOf(name) !== index;
+          const unnamed = !name && !!item.unit.trim();
+          // eslint-disable-next-line react/no-array-index-key
+          return <TableRow key={index}>
+            <TableCell><TextField size="small" fullWidth value={item.name} placeholder={t('Classroom')}
+              error={twice || unnamed} helperText={twice ? t('Listed twice') : unnamed ? t('Enter the asset name') : ''}
+              inputProps={{ 'aria-label': t('Asset name'), maxLength: 200 }}
+              onChange={(event) => change(index, { name: event.target.value })} /></TableCell>
+            <TableCell style={{ width: 160 }}>
+              <TextField size="small" select fullWidth value={item.unit}
+                inputProps={{ 'aria-label': t('Unit') }} onChange={(event) => change(index, { unit: event.target.value })}
+                SelectProps={{ displayEmpty: true }}>
+                <MenuItem value=""><em>{t('Choose a unit')}</em></MenuItem>
+                {[...new Set([...UNITS, ...(item.unit ? [item.unit] : [])])].map((unit) => <MenuItem key={unit}
+                  value={unit}>{unit === 'number' ? t('Number (count)') : unit}</MenuItem>)}
+              </TextField>
+            </TableCell>
+            <TableCell padding="checkbox"><IconButton size="small" aria-label={t('Remove')}
+              onClick={() => onChange(assets.filter((_, i) => i !== index))}><Delete fontSize="small" /></IconButton></TableCell>
+          </TableRow>;
+        })}
+      </TableBody>
+    </Table>}
+    <Button size="small" color="primary" startIcon={<Add />} onClick={() => onChange([...assets, { name: '', unit: 'number' }])}>
+      {t('Add asset')}
+    </Button>
+  </>;
+}
+const assetsReady = (assets) => {
+  const names = assets.map((item) => item.name.trim().toLowerCase()).filter(Boolean);
+  return new Set(names).size === names.length && assets.every((item) => item.name.trim() || !item.unit.trim());
+};
 
 /**
  * The fields of a sector's subproject data sheet (SRS FR 3.1.6): filled in when a subproject is captured, and the
@@ -98,12 +155,18 @@ function ProposeDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    setValues(sector?.id ? { ...EMPTY, ...sector, data_sheet_fields: sector.data_sheet_fields || [], note: '' } : EMPTY);
+    setValues(sector?.id ? {
+      ...EMPTY, ...sector, data_sheet_fields: sector.data_sheet_fields || [], assets: toAssets(sector.assets), note: '',
+    } : EMPTY);
     setError('');
   }, [sector]);
   const set = (key) => (event) => setValues({ ...values, [key]: event.target.value });
-  const unchanged = sector?.id && FIELDS.every(([key]) => same(key === 'code' ? values.code.trim().toUpperCase() : values[key],
-    key === 'data_sheet_fields' ? sector[key] || [] : sector[key]));
+  const current = (key) => {
+    if (key === 'code') return values.code.trim().toUpperCase();
+    return key === 'assets' ? cleanAssets(values.assets) : values[key];
+  };
+  const unchanged = sector?.id && FIELDS.every(([key]) => same(current(key),
+    key === 'assets' ? toAssets(sector[key]) : key === 'data_sheet_fields' ? sector[key] || [] : sector[key]));
   const sheetReady = values.data_sheet_fields.every((field) => field.label.trim());
   const submit = async () => {
     setBusy(true); setError('');
@@ -113,6 +176,7 @@ function ProposeDialog({
         data: {
           id: sector.id || null, code: values.code, name: values.name, description: values.description,
           is_active: values.is_active, note: values.note, data_sheet_fields: values.data_sheet_fields,
+          assets: cleanAssets(values.assets),
         },
       });
       onDone(t('The proposal was submitted. The sector list changes once another user approves it.'));
@@ -140,6 +204,9 @@ function ProposeDialog({
           <DataSheetEditor fields={values.data_sheet_fields}
             onChange={(fields) => setValues((old) => ({ ...old, data_sheet_fields: fields }))} />
         </Grid>
+        <Grid item xs={12}>
+          <AssetEditor assets={values.assets} onChange={(assets) => setValues((old) => ({ ...old, assets }))} />
+        </Grid>
         {sector?.id && <Grid item xs={12}>
           <FormControlLabel label={t('Active: can be chosen for new subprojects')}
             control={<Switch color="primary" checked={!!values.is_active}
@@ -156,7 +223,7 @@ function ProposeDialog({
     <DialogActions>
       <Button onClick={onClose}>{t('Cancel')}</Button>
       <Button color="primary" variant="contained" onClick={submit}
-        disabled={busy || unchanged || !sheetReady || !values.code.trim() || !values.name.trim()}>
+        disabled={busy || unchanged || !sheetReady || !assetsReady(values.assets) || !values.code.trim() || !values.name.trim()}>
         {busy ? t('Submitting…') : t('Submit for review')}
       </Button>
     </DialogActions>
@@ -426,6 +493,9 @@ export default function SectorsPage() {
                 <TableCell>{sector.name}</TableCell>
                 <TableCell>
                   {sector.description || '—'}
+                  {!!sector.assets?.length && <Typography variant="caption" color="textSecondary" display="block">
+                    {t('Assets: {assets}', { assets: assetText(sector.assets) })}
+                  </Typography>}
                   {!!sector.data_sheet_fields?.length && <Typography variant="caption" color="textSecondary" display="block">
                     {t('Data sheet: {fields}', { fields: sheetText(sector.data_sheet_fields) })}
                   </Typography>}
