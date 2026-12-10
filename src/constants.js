@@ -17,6 +17,7 @@ export const RIGHT_ACTIVITY_TYPE_SEARCH = 208001;
 // social_protection rights: project search, and benefit plan update (required by its Project page)
 export const RIGHT_PROJECT_SEARCH = 209001;
 export const RIGHT_PROJECT_CREATE = 209002;
+export const RIGHT_PROJECT_UPDATE = 209003;
 export const RIGHT_BENEFIT_PLAN_UPDATE = 160003;
 
 export const PUBLIC_WORKS_MAIN_MENU_ID = 'PublicWorksMainMenu';
@@ -54,6 +55,7 @@ export const PROJECT_TABS_LABEL_CONTRIBUTION_KEY = 'project.TabPanel.label';
 export const PROJECT_TABS_PANEL_CONTRIBUTION_KEY = 'project.TabPanel.panel';
 export const PROJECT_WORK_ATTENDANCE_TAB_VALUE = 'projectWorkAttendanceTab';
 export const PROJECT_ACTIVITIES_TAB_VALUE = 'projectActivitiesTab';
+export const PROJECT_IMPLEMENTATION_TAB_VALUE = 'projectImplementationTab';
 
 export const CONTAINS_LOOKUP = 'Icontains';
 export const DEFAULT_DEBOUNCE_TIME = 500;

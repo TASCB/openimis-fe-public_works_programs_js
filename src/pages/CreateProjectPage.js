@@ -12,6 +12,7 @@ import {
 import ProgrammePicker from '../pickers/ProgrammePicker';
 import ActivityTypePicker from '../pickers/ActivityTypePicker';
 import PrerequisiteNotice from '../components/PrerequisiteNotice';
+import ProjectImplementationFields from '../components/ProjectImplementationFields';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
   MODULE_NAME,
@@ -21,6 +22,9 @@ import {
   ROUTE_REF_ACTIVITY_TYPES,
   ROUTE_REF_PROJECTS,
 } from '../constants';
+import {
+  SET_PROJECT_IMPLEMENTATION, implementationProblems, isEmptyImplementation, toImplementationInput,
+} from '../util/projectImplementation';
 
 const styles = (theme) => ({
   page: theme.page,
@@ -35,7 +39,8 @@ const FIND = `query CreatedProject($plan: ID, $name: String) {
 }`;
 
 const isComplete = (project) => !!(project.programme && project.name?.trim() && project.activity && project.location?.uuid
-  && project.targetBeneficiaries > 0 && project.workingDays > 0);
+  && project.targetBeneficiaries > 0 && project.workingDays > 0)
+  && Object.keys(implementationProblems(project.implementation)).length === 0;
 
 /** Every project field on one form: the programme it belongs to and the project itself. */
 const ProjectFormPanel = withStyles(styles)(({
@@ -77,6 +82,13 @@ const ProjectFormPanel = withStyles(styles)(({
       <Grid item xs={8} className={classes.item}>
         <Typography variant="body2" color="textSecondary">{label('createProject.hint')}</Typography>
       </Grid>
+      <Grid item xs={12}>
+        <ProjectImplementationFields
+          intl={intl}
+          values={project.implementation}
+          onChange={(value) => set('implementation', value)}
+        />
+      </Grid>
       {error && <Grid item xs={12} className={classes.item}>
         <Typography role="alert" color="error">{error}</Typography>
       </Grid>}
@@ -92,6 +104,7 @@ function CreateProjectPage({ intl, classes, rights }) {
   const [error, setError] = useState('');
   const [update, setUpdate] = useState(0);
   const { mutate } = useGraphqlMutation(CREATE, { wait: true });
+  const { mutate: setImplementation } = useGraphqlMutation(SET_PROJECT_IMPLEMENTATION, { wait: true });
 
   if (!rights.includes(RIGHT_PROJECT_CREATE) || !rights.includes(RIGHT_BENEFIT_PLAN_UPDATE)) return null;
 
@@ -112,6 +125,14 @@ function CreateProjectPage({ intl, classes, rights }) {
       // open the new project on social_protection's Project page
       const found = await request(FIND, { plan: project.programme.id, name: project.name.trim() });
       const id = found?.project?.edges?.[0]?.node?.id;
+      if (id && !isEmptyImplementation(project.implementation)) {
+        const label = `Save implementation details of ${project.name.trim()}`;
+        try {
+          await setImplementation(toImplementationInput(decodeId(id), project.implementation, label));
+        } catch {
+          // The project exists; the dates can be entered again on its Implementation tab.
+        }
+      }
       if (id) {
         history.push(`/${modulesManager.getRef('socialProtection.route.benefitPlan')}/${project.programme.id}`
           + `/${modulesManager.getRef('socialProtection.route.project')}/${decodeId(id)}`);

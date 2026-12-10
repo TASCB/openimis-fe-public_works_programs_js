@@ -34,6 +34,10 @@ import ProjectActivityPage from './pages/ProjectActivityPage';
 import ActivityTypesPage from './pages/ActivityTypesPage';
 import ProjectActivitySearcher from './components/ProjectActivitySearcher';
 import {
+  ProjectImplementationTabLabel,
+  ProjectImplementationTabPanel,
+} from './components/ProjectImplementationTab';
+import {
   ProjectActivitiesTabLabel,
   ProjectActivitiesTabPanel,
 } from './components/ProjectActivitiesTab';
@@ -248,8 +252,12 @@ const DEFAULT_CONFIG = {
   'benefitPlan.TabPanel.panel': [BenefitPlanRegistrationTabPanel, BenefitPlanLocationsTabPanel],
   // a button on the toolbar of a benefit plan's Beneficiaries tab
   'deduplication.deduplicationFieldSelectionDialog': [BenefitPlanRegisterHouseholds],
-  [PROJECT_TABS_LABEL_CONTRIBUTION_KEY]: [ProjectActivitiesTabLabel, ProjectWorkAttendanceTabLabel],
-  [PROJECT_TABS_PANEL_CONTRIBUTION_KEY]: [ProjectActivitiesTabPanel, ProjectWorkAttendanceTabPanel],
+  [PROJECT_TABS_LABEL_CONTRIBUTION_KEY]: [
+    ProjectActivitiesTabLabel, ProjectWorkAttendanceTabLabel, ProjectImplementationTabLabel,
+  ],
+  [PROJECT_TABS_PANEL_CONTRIBUTION_KEY]: [
+    ProjectActivitiesTabPanel, ProjectWorkAttendanceTabPanel, ProjectImplementationTabPanel,
+  ],
 };
 
 export const PublicWorksProgramsModule = (cfg) => ({ ...DEFAULT_CONFIG, ...cfg });
