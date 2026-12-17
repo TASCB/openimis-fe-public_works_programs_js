@@ -19,6 +19,8 @@ import PwpSettingsPage from './pages/PwpSettingsPage';
 import ProgrammeLocationsPage from './pages/ProgrammeLocationsPage';
 import SubprojectsPage from './pages/SubprojectsPage';
 import SubprojectPage from './pages/SubprojectPage';
+import CaptureSubprojectPage from './pages/CaptureSubprojectPage';
+import EditSubprojectPage from './pages/EditSubprojectPage';
 import SectorsPage from './pages/SectorsPage';
 import MusterRollPage from './pages/MusterRollPage';
 import MusterRollsPage from './pages/MusterRollsPage';
@@ -82,6 +84,10 @@ import {
   ROUTE_REF_ACTIVITY_TYPES,
   ROUTE_REF_PROGRAMME_LOCATIONS,
   ROUTE_REF_SUBPROJECT,
+  ROUTE_REF_CAPTURE_SUBPROJECT,
+  ROUTE_REF_EDIT_SUBPROJECT,
+  ROUTE_CAPTURE_SUBPROJECT,
+  ROUTE_EDIT_SUBPROJECT,
   ROUTE_REF_SUBPROJECTS,
   ROUTE_SUBPROJECT,
   ROUTE_SUBPROJECTS,
@@ -125,6 +131,8 @@ const DEFAULT_CONFIG = {
     { path: ROUTE_REPORTS, component: ReportsPage },
     { path: ROUTE_MUSTER_ROLLS, component: MusterRollsPage },
     { path: `${ROUTE_MUSTER_ROLL}/:muster_uuid`, component: MusterRollPage },
+    { path: ROUTE_CAPTURE_SUBPROJECT, component: CaptureSubprojectPage },
+    { path: `${ROUTE_EDIT_SUBPROJECT}/:spd_uuid`, component: EditSubprojectPage },
     { path: `${ROUTE_SUBPROJECT}/:spd_uuid`, component: SubprojectPage },
     { path: 'publicWorksPrograms/settings', component: PwpSettingsPage },
     { path: ROUTE_PROGRAMME_LOCATIONS, component: ProgrammeLocationsPage },
@@ -142,6 +150,8 @@ const DEFAULT_CONFIG = {
     { key: ROUTE_REF_PROGRAMME_LOCATIONS, ref: ROUTE_PROGRAMME_LOCATIONS },
     { key: ROUTE_REF_SUBPROJECTS, ref: ROUTE_SUBPROJECTS },
     { key: ROUTE_REF_SUBPROJECT, ref: ROUTE_SUBPROJECT },
+    { key: ROUTE_REF_CAPTURE_SUBPROJECT, ref: ROUTE_CAPTURE_SUBPROJECT },
+    { key: ROUTE_REF_EDIT_SUBPROJECT, ref: ROUTE_EDIT_SUBPROJECT },
     { key: ROUTE_REF_MUSTER_ROLL, ref: ROUTE_MUSTER_ROLL },
     { key: ROUTE_REF_CREATE_PROJECT, ref: ROUTE_CREATE_PROJECT },
     { key: ROUTE_REF_WORK_ATTENDANCES, ref: ROUTE_WORK_ATTENDANCES },

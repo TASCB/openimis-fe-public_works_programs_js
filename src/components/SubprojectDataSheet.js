@@ -1,13 +1,13 @@
 /* eslint-disable camelcase */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, IconButton, MenuItem, Paper, Step,
+  Button, Divider, Grid, IconButton, MenuItem, Paper, Step,
   StepButton, Stepper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@material-ui/core';
 import { makeStyles } from '@material-ui/core/styles';
 import { Add, AttachFile, Close } from '@material-ui/icons';
 import {
-  formatDate, formatMoney, pinnedLabel, pwpMessage, useT,
+  Section, formatDate, formatMoney, pinnedLabel, pwpMessage, useT,
 } from './pwpUi';
 
 const LOCATIONS = `query PwpSpdLocations($id: UUID!) { pwpSpdLocations(programmeId: $id) }`;
@@ -44,6 +44,11 @@ const useStyles = makeStyles((theme) => ({
   card: { padding: theme.spacing(1.5, 2), height: '100%' },
   types: { color: theme.palette.primary.main, fontWeight: 500 },
   file: { display: 'flex', alignItems: 'center', gap: theme.spacing(0.5) },
+  intro: { marginBottom: theme.spacing(1) },
+  actions: {
+    display: 'flex', alignItems: 'center', gap: theme.spacing(1), marginTop: theme.spacing(3),
+    paddingTop: theme.spacing(2), borderTop: `1px solid ${theme.palette.divider}`,
+  },
 }));
 
 const blankPeople = () => Object.fromEntries(PEOPLE.map(([key]) => [key, { men: '', women: '' }]));
@@ -97,9 +102,10 @@ const readFile = (file) => new Promise((resolve, reject) => {
  * location can only be a ward or village inside the programme's approved working PAAs that holds registered
  * programme households: those households are where its participants come from. Submitting sends it to PAA review.
  * With `spd` it edits that subproject instead (its programme stays); an edit sends it back to PAA review.
+ * It is a whole page (capture and edit each have their own route): `onCancel` leaves it, `onSaved(id)` follows a save.
  */
-export default function CaptureSubprojectDialog({
-  request, open, programmes, programmeId: initialProgramme, onClose, onCaptured, spd,
+export default function SubprojectDataSheet({
+  request, programmes, programmeId: initialProgramme, onCancel, onSaved, spd,
 }) {
   const classes = useStyles();
   const t = useT();
@@ -125,7 +131,6 @@ export default function CaptureSubprojectDialog({
   const [reference, setReference] = useState(null);
 
   useEffect(() => {
-    if (!open) return;
     setStep(0);
     setChosenProgramme('');
     setValues(spd ? {
@@ -142,10 +147,9 @@ export default function CaptureSubprojectDialog({
     setRemoved([]);
     setError('');
     setReference(window.crypto.randomUUID());
-  }, [open, initialProgramme, programmes, spd]);
+  }, [initialProgramme, programmes, spd]);
 
   useEffect(() => {
-    if (!open) return undefined;
     let active = true;
     request(SECTORS).then((data) => {
       if (!active) return;
@@ -156,7 +160,7 @@ export default function CaptureSubprojectDialog({
     })
       .catch((failure) => active && setError(pwpMessage(failure.message)));
     return () => { active = false; };
-  }, [open, request, spd]);
+  }, [request, spd]);
 
   // Public Works subprojects need no programme choice: the programme is the one whose working area holds the place
   // kept as a string: the edit page hands over a new programmes array on each render
@@ -166,7 +170,7 @@ export default function CaptureSubprojectDialog({
     const none = {
       loading: false, locations: [], years: {}, error: '',
     };
-    if (!open || !candidates.length) { setPlaces(none); return undefined; }
+    if (!candidates.length) { setPlaces(none); return undefined; }
     let active = true;
     setPlaces({ ...none, loading: true });
     Promise.all(candidates.map((id) => request(LOCATIONS, { id }).then((data) => [id, data?.pwpSpdLocations || {}])))
@@ -186,7 +190,7 @@ export default function CaptureSubprojectDialog({
       })
       .catch((failure) => active && setPlaces({ ...none, error: pwpMessage(failure.message) }));
     return () => { active = false; };
-  }, [open, candidates, request]);
+  }, [candidates, request]);
 
   // Region → District → Ward → Village, from the wards and villages the subproject may sit in
   const tree = useMemo(() => {
@@ -398,7 +402,7 @@ export default function CaptureSubprojectDialog({
       setError(t('The subproject was saved, but some documents were not: {errors}', { errors: failed.join('; ') }));
       return;
     }
-    onCaptured(id);
+    onSaved(id);
   };
 
   const field = (label, value, onChange, props = {}) => <TextField fullWidth margin="dense" label={label}
@@ -674,32 +678,27 @@ export default function CaptureSubprojectDialog({
 
   const pages = [identification, beneficiaries, contributions, approval, assets, attachments];
 
-  // a long form: only Cancel (or Escape) closes it, so a stray click outside does not lose what was entered
-  return <Dialog open={open} fullWidth maxWidth="lg" PaperProps={{ style: { minHeight: '85vh' } }}
-    onClose={(event, reason) => { if (!busy && reason !== 'backdropClick') onClose(); }}>
-    <DialogTitle>
-      {spd ? t('Edit {name}', { name: spd.name }) : t('Subproject data sheet (SPDS)')}
-      <Typography variant="body2" color="textSecondary">
-        {t("A subproject sits in a ward or village inside one of the programme's working PAAs. Its participants are chosen later from the programme's registered households there. It is reviewed first.")}
-      </Typography>
-      {spd && <Typography variant="body2" style={{ color: '#e65100' }}>
-        {t('Saving sends it back to review: any approval it already had no longer stands.')}
-      </Typography>}
-    </DialogTitle>
-    <DialogContent>
-      <Stepper nonLinear alternativeLabel activeStep={step} className={classes.stepper}>
-        {STEPS.map((label, index) => <Step key={label} completed={index < step && !problems[index]}>
-          <StepButton onClick={() => setStep(index)} disabled={firstProblem !== -1 && index > firstProblem}>
-            {t(label)}
-          </StepButton>
-        </Step>)}
-      </Stepper>
-      {pages[step]}
-      {problems[step] && <Typography variant="body2" color="textSecondary" style={{ marginTop: 12 }}>{problems[step]}</Typography>}
-      {error && <Typography role="alert" color="error" style={{ marginTop: 8 }}>{error}</Typography>}
-    </DialogContent>
-    <DialogActions>
-      <Button onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
+  return <Section back={busy ? undefined : onCancel}
+    title={spd ? t('Edit {name}', { name: spd.name }) : t('Subproject data sheet (SPDS)')}
+    subtitle={spd ? `${spd.programme.code} · ${spd.programme.name}` : undefined}>
+    <Typography variant="body2" color="textSecondary" className={classes.intro}>
+      {t("A subproject sits in a ward or village inside one of the programme's working PAAs. Its participants are chosen later from the programme's registered households there. It is reviewed first.")}
+    </Typography>
+    {spd && <Typography variant="body2" style={{ color: '#e65100' }}>
+      {t('Saving sends it back to review: any approval it already had no longer stands.')}
+    </Typography>}
+    <Stepper nonLinear alternativeLabel activeStep={step} className={classes.stepper}>
+      {STEPS.map((label, index) => <Step key={label} completed={index < step && !problems[index]}>
+        <StepButton onClick={() => setStep(index)} disabled={firstProblem !== -1 && index > firstProblem}>
+          {t(label)}
+        </StepButton>
+      </Step>)}
+    </Stepper>
+    {pages[step]}
+    {problems[step] && <Typography variant="body2" color="textSecondary" style={{ marginTop: 12 }}>{problems[step]}</Typography>}
+    {error && <Typography role="alert" color="error" style={{ marginTop: 8 }}>{error}</Typography>}
+    <div className={classes.actions}>
+      <Button onClick={onCancel} disabled={busy}>{t('Cancel')}</Button>
       <div style={{ flex: 1 }} />
       <Button variant="outlined" disabled={busy || step === 0} onClick={() => setStep(step - 1)}>{t('Previous')}</Button>
       {last
@@ -709,6 +708,6 @@ export default function CaptureSubprojectDialog({
         : <Button color="primary" variant="contained" disabled={!!problems[step]} onClick={() => setStep(step + 1)}>
           {t('Next')}
         </Button>}
-    </DialogActions>
-  </Dialog>;
+    </div>
+  </Section>;
 }

@@ -12,13 +12,12 @@ import usePwpRequest from '../hooks/usePwpRequest';
 import SubprojectParticipants from '../components/SubprojectParticipants';
 import SubprojectStaff from '../components/SubprojectStaff';
 import SubprojectProgress, { ImplementationChip } from '../components/SubprojectProgress';
-import CaptureSubprojectDialog from '../components/CaptureSubprojectDialog';
 import {
   Confirm, EventHistory, Fact, FlowStepper, Notice, ReturnedNote, ReviewActions, STATUS, Section, StatusChip, formatDate,
   signatures,
   formatMoney, formatMonth, formatPeriod, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
-import { ROUTE_REF_MUSTER_ROLL, ROUTE_REF_SUBPROJECTS } from '../constants';
+import { ROUTE_REF_EDIT_SUBPROJECT, ROUTE_REF_MUSTER_ROLL, ROUTE_REF_SUBPROJECTS } from '../constants';
 
 /*
  * One subproject (SPD) and its four steps: PAA and TMU approve the subproject; a facilitator registers its
@@ -187,10 +186,12 @@ export default function SubprojectPage({ match }) {
   const [spd, setSpd] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState(null);
-  const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  // back from the edit page with ?saved=1
+  const [notice] = useState(() => (new URLSearchParams(window.location.search).get('saved')
+    ? t('The subproject was saved and sent to review.') : ''));
+  const edit = () => historyPush(modulesManager, history, ROUTE_REF_EDIT_SUBPROJECT, [spdId]);
   const [actionError, setActionError] = useState('');
   const load = useCallback(() => request(SPD, { id: spdId })
     .then((data) => { setSpd(data?.pwpSpd || null); setError(''); })
@@ -217,7 +218,7 @@ export default function SubprojectPage({ match }) {
       <Section title={spd.name} subtitle={`${spd.programme.code} · ${spd.programme.name}`} back={back}
         actions={(spd.editable || spd.deletable) && <>
           {spd.editable && <Grid item>
-            <Button variant="outlined" color="primary" startIcon={<Edit />} onClick={() => setEditing(true)}>{t('Edit')}</Button>
+            <Button variant="outlined" color="primary" startIcon={<Edit />} onClick={edit}>{t('Edit')}</Button>
           </Grid>}
           {spd.deletable && <Grid item>
             <Button variant="outlined" startIcon={<Delete />} style={{ color: '#c62828', borderColor: '#ef9a9a' }}
@@ -244,7 +245,7 @@ export default function SubprojectPage({ match }) {
           <Tab value="history" label={t('History')} />
         </Tabs>
         <div className={classes.body}>
-          {current === 'details' && <Details request={request} spd={spd} onChanged={load} onEdit={() => setEditing(true)} />}
+          {current === 'details' && <Details request={request} spd={spd} onChanged={load} onEdit={edit} />}
           {current === 'participants' && <SubprojectParticipants request={request} spd={spd} onChanged={load} />}
           {current === 'staff' && <SubprojectStaff request={request} spd={spd} onChanged={load} />}
           {current === 'musters' && <MusterRolls request={request} spd={spd}
@@ -257,13 +258,6 @@ export default function SubprojectPage({ match }) {
         {t('Captured {date}.', { date: formatDate(spd.created_at) })}
         {spd.status === 'APPROVED' && ` ${t('Approved subprojects cannot be edited or deleted: their participants and attendance depend on them.')}`}
       </Typography>
-      <CaptureSubprojectDialog request={request} open={editing} spd={spd} programmes={[spd.programme]}
-        onClose={() => setEditing(false)}
-        onCaptured={async () => {
-          setEditing(false); setTab('details');
-          setNotice(t('The subproject was saved and sent to review.'));
-          await load();
-        }} />
       <Confirm open={deleting} title={t('Delete {name}?', { name: spd.name })} confirm={t('Delete subproject')} busy={busy}
         onCancel={() => setDeleting(false)} onConfirm={remove}>
         {t('It is removed with its review so far; its history stays in the audit log. This cannot be undone.')}

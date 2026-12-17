@@ -10,11 +10,10 @@ import {
   Helmet, Searcher, historyPush, useHistory, useModulesManager,
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
-import CaptureSubprojectDialog from '../components/CaptureSubprojectDialog';
 import {
   STEPS, StatusChip, formatPeriod, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
-import { MODULE_NAME, ROUTE_REF_SUBPROJECT } from '../constants';
+import { MODULE_NAME, ROUTE_REF_CAPTURE_SUBPROJECT, ROUTE_REF_SUBPROJECT } from '../constants';
 
 /*
  * Every subproject (SPD) in the user's area, with the step it has reached: subproject review, register
@@ -119,7 +118,6 @@ export default function SubprojectsPage() {
   const [state, setState] = useState({
     fetching: false, fetched: false, error: null, spds: [], total: 0, programmes: [], permissions: {}, sectors: [],
   });
-  const [capturing, setCapturing] = useState(false);
   const [programmeFilter, setProgrammeFilter] = useState('');
   const open = (id) => historyPush(modulesManager, history, ROUTE_REF_SUBPROJECT, [id]);
   // opened from the hub with ?stage=…: start filtered on it
@@ -185,12 +183,10 @@ export default function SubprojectsPage() {
       searcherActionsPosition="header-right"
       searcherActions={[{
         label: t('Capture subproject'), icon: <Add />, authorized: !!state.permissions.capture,
-        onClick: () => setCapturing(true),
+        onClick: () => historyPush(modulesManager, history, ROUTE_REF_CAPTURE_SUBPROJECT,
+          programmeFilter ? [`?programme=${programmeFilter}`] : undefined),
       }]}
     />
     </ProgrammesContext.Provider>
-    <CaptureSubprojectDialog request={request} open={capturing} programmes={state.programmes}
-      programmeId={programmeFilter} onClose={() => setCapturing(false)}
-      onCaptured={(id) => { setCapturing(false); open(id); }} />
   </div>;
 }

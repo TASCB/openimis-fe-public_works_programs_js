@@ -927,5 +927,7 @@
   "Listed twice": "Imeorodheshwa mara mbili",
   "Enter the asset name": "Andika jina la rasilimali",
   "Classroom": "Darasa",
-  "This place is in more than one programme.": "Eneo hili liko kwenye programu zaidi ya moja."
+  "This place is in more than one programme.": "Eneo hili liko kwenye programu zaidi ya moja.",
+  "This subproject can no longer be edited.": "Mradi mdogo huu hauwezi kuhaririwa tena.",
+  "You may not capture subprojects.": "Huna ruhusa ya kusajili miradi midogo.",
 }
