@@ -14,7 +14,7 @@ import {
   Confirm, EventHistory, Fact, Notice, ReturnedNote, ReviewActions, Section, StatusChip, formatMoney, signatures,
   formatMonth, personName, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
-import { ROUTE_MUSTER_ROLLS, ROUTE_REF_SUBPROJECT } from '../constants';
+import { ROUTE_PAYROLLS, ROUTE_REF_SUBPROJECT } from '../constants';
 
 /*
  * One month of attendance for a subproject. Days are recorded in order (Day 1 to N): for each household on the
@@ -358,7 +358,7 @@ function ReviewAndPayroll({
   };
   const remaining = muster.maximum_days - muster.completed_days;
   const returned = muster.status === 'RETURNED' ? muster.events.find((event) => event.to_status === 'RETURNED') : null;
-  const period = `${muster.region?.name || t('region')} ${formatMonth(muster.year, muster.month)}`;
+  const period = formatMonth(muster.year, muster.month);
 
   return <>
     <Notice error={error} notice={notice} />
@@ -388,9 +388,9 @@ function ReviewAndPayroll({
           </Typography>
         </> : <>
           <Typography variant="body2">
-            {t('This muster roll will be paid in the {period} payroll, with every other muster roll of the programme in that region and month, once they are all approved: TZS {amount} from this roll.', { period, amount: formatMoney(muster.amount) })}
+            {t("This muster roll will be paid in the programme's {period} payroll, with every other muster roll of that month in every location, once they are all approved: TZS {amount} from this roll.", { period, amount: formatMoney(muster.amount) })}
           </Typography>
-          <Button size="small" color="primary" style={{ marginTop: 4 }} onClick={openPayrolls}>{t('Open payrolls')}</Button>
+          <Button size="small" color="primary" style={{ marginTop: 4 }} onClick={openPayrolls}>{t('Open payroll')}</Button>
         </>}
       </Paper>
     </>}
@@ -460,7 +460,7 @@ export default function MusterRollPage({ match }) {
           {current === 'days' && <DailyAttendance request={request} muster={muster} onChanged={load} />}
           {current === 'grid' && <AttendanceGrid muster={muster} />}
           {current === 'review' && <ReviewAndPayroll request={request} muster={muster} onChanged={load}
-            openPayrolls={() => history.push(`/${ROUTE_MUSTER_ROLLS}?tab=payrolls`)} />}
+            openPayrolls={() => history.push(`/${ROUTE_PAYROLLS}`)} />}
           {current === 'history' && <EventHistory events={muster.events} />}
         </div>
       </Paper>

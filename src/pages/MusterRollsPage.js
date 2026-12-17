@@ -3,23 +3,22 @@ import React, {
   createContext, useContext, useEffect, useState,
 } from 'react';
 import {
-  Grid, IconButton, LinearProgress, MenuItem, Paper, Tab, Tabs, TextField, Tooltip, Typography,
+  Grid, IconButton, LinearProgress, MenuItem, TextField, Tooltip, Typography,
 } from '@material-ui/core';
 import { OpenInNew } from '@material-ui/icons';
 import {
   Helmet, Searcher, historyPush, useHistory, useModulesManager,
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
-import PayrollPeriods from '../components/PayrollPeriods';
 import {
   StatusChip, formatMoney, formatMonth, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
-import { MODULE_NAME, ROUTE_REF_MUSTER_ROLL } from '../constants';
+import { MODULE_NAME, ROUTE_PAYROLLS, ROUTE_REF_MUSTER_ROLL } from '../constants';
 
 /*
- * Attendance & payroll: every muster roll in the user's area, newest month first, with how far its days are
- * recorded, what it comes to and whether it is in a payroll. Opening one leads to its daily attendance, review and
- * payroll. Muster rolls are created from their subproject.
+ * Attendance: every muster roll in the user's area, newest month first, with how far its days are recorded, what it
+ * comes to and whether it is in a payroll. Opening one leads to its daily attendance and review. Muster rolls are
+ * created from their subproject; payrolls have their own page (PayrollsPage).
  */
 
 const MUSTERS = `query PwpMusters($programme: UUID, $status: String, $period: String, $search: String, $first: Int, $offset: Int) {
@@ -88,8 +87,10 @@ export default function MusterRollsPage() {
   const open = (id) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [id]);
   // opened from the hub with ?status=…: start filtered on it
   const [initial] = useState(() => new URLSearchParams(window.location.search).get('status'));
-  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') === 'payrolls'
-    ? 'payrolls' : 'musters'));
+  // the payrolls were once a tab of this page: an old ?tab=payrolls link goes to their own page
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'payrolls') history.replace(`/${ROUTE_PAYROLLS}`);
+  }, [history]);
 
   const fetch = ({ filters = {}, page = 0, pageSize = 25 }) => {
     const value = (id) => filters[id]?.value || null;
@@ -115,17 +116,7 @@ export default function MusterRollsPage() {
   };
 
   return <div className={classes.page}>
-    <Helmet title={t('Attendance & payroll')} />
-    <Paper className={classes.paper}>
-      <Tabs value={tab} onChange={(_, next) => setTab(next)} indicatorColor="primary" textColor="primary">
-        <Tab value="musters" label={t('Muster rolls')} />
-        <Tab value="payrolls" label={t('Payrolls')} />
-      </Tabs>
-    </Paper>
-    {tab === 'payrolls' && <Paper className={classes.paper}>
-      <div className={classes.body}><PayrollPeriods request={request} openMuster={open} /></div>
-    </Paper>}
-    {tab === 'musters' && <>
+    <Helmet title={t('Attendance')} />
     <ProgrammesContext.Provider value={state.programmes}>
       <Searcher
         module={MODULE_NAME}
@@ -172,6 +163,5 @@ export default function MusterRollsPage() {
     <Typography variant="caption" color="textSecondary" style={{ display: 'block', margin: '0 16px' }}>
       {t("Muster rolls are created on their subproject's Muster rolls tab, once its participant list is approved.")}
     </Typography>
-    </>}
   </div>;
 }

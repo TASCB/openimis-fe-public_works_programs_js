@@ -1,18 +1,18 @@
 /* eslint-disable camelcase */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Grid, Link, MenuItem,
-  Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
+  Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Grid, IconButton, Link,
+  MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@material-ui/core';
-import { Payment } from '@material-ui/icons';
+import { ExpandLess, ExpandMore, Payment } from '@material-ui/icons';
 import {
   EmptyState, Notice, StatusChip, formatDate, formatDateTime, formatMoney, formatMonth, pwpMessage, useT,
 } from './pwpUi';
 
 /*
- * One payroll per programme, region and month: every approved muster roll of the programme's subprojects in that
- * region, each household paid once for all its present days. A period can be paid once every muster roll in it is
- * approved, and only once.
+ * One payroll per programme and month, over every location: every approved muster roll of the programme's
+ * subprojects that month, each household paid once for all its present days. A month can be paid once every muster
+ * roll in it is approved, and only once. Each month opens on its regions, to see where it is still waiting.
  */
 
 const PERIODS = `query PwpPayrollPeriods { pwpPayrollPeriods }`;
@@ -24,7 +24,7 @@ const STATE = {
   PAID: ['APPROVED', 'Payroll generated'],
   EMPTY: ['DRAFT', 'Nothing to pay'],
 };
-const label = (period) => `${period.region.name} · ${formatMonth(period.year, period.month)}`;
+const label = (period) => formatMonth(period.year, period.month);
 
 function GenerateDialog({
   request, period, onClose, onDone,
@@ -57,9 +57,9 @@ function GenerateDialog({
     setBusy(true); setError('');
     try {
       const data = await request(EXECUTE, {
-        action: 'generate_region_payroll',
+        action: 'generate_month_payroll',
         data: {
-          programme_id: period.programme.id, region_id: period.region.id, year: period.year, month: period.month,
+          programme_id: period.programme.id, year: period.year, month: period.month,
           ...values, payment_point_id: values.payment_point_id || null,
         },
       });
@@ -75,7 +75,7 @@ function GenerateDialog({
     <DialogTitle>{t('Generate the {period} payroll · {programme}', { period: label(period), programme: period.programme.code })}</DialogTitle>
     <DialogContent>
       <DialogContentText>
-        {t("{rolls, plural, one {# approved muster roll} other {# approved muster rolls}}: {households, plural, one {# household} other {# households}} paid once each for {days, plural, one {# present day} other {# present days}}, TZS {amount} in all, to each household's primary recipient or head. A region and month are paid only once.", {
+        {t("{rolls, plural, one {# approved muster roll} other {# approved muster rolls}}: {households, plural, one {# household} other {# households}} paid once each for {days, plural, one {# present day} other {# present days}}, TZS {amount} in all, to each household's primary recipient or head, in every location. A month is paid only once.", {
           rolls: period.approved, households: period.households, days: period.present_days, amount: formatMoney(period.amount),
         })}
       </DialogContentText>
@@ -99,6 +99,89 @@ function GenerateDialog({
   </Dialog>;
 }
 
+/** The muster rolls of a month (or of one of its regions): how many, approved, paid, and those still open. */
+function MusterCount({ row, openMuster }) {
+  const t = useT();
+  return <>
+    <Typography variant="body2">
+      {t('{total} in all · {approved} approved', { total: row.musters, approved: row.approved })}
+      {row.paid ? ` · ${t('{paid} paid', { paid: row.paid })}` : ''}
+    </Typography>
+    {!!row.open.length && openMuster && <Typography variant="caption" color="textSecondary" component="div">
+      {t('Still open:')} {row.open.map((roll, index) => <span key={roll.id}>
+        {index > 0 && ', '}<Link component="button" variant="caption" style={{ textAlign: 'left', verticalAlign: 'baseline' }}
+          onClick={() => openMuster(roll.id)}>{roll.spd}</Link>
+      </span>)}
+    </Typography>}
+    {!!row.open.length && !openMuster && <Typography variant="caption" color="textSecondary" component="div">
+      {t('{count, plural, one {# still open} other {# still open}}', { count: row.open.length })}
+    </Typography>}
+  </>;
+}
+
+function PeriodRows({
+  period, canGenerate, onGenerate, openMuster,
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(period.state === 'WAITING');
+  const [chip, word] = STATE[period.state];
+  const paid = period.payroll;
+  const regions = period.regions || [];
+  return <>
+    <TableRow hover style={{ verticalAlign: 'top' }}>
+      <TableCell padding="checkbox">
+        <Tooltip title={open ? t('Hide regions') : t('Show regions')}>
+          <IconButton size="small" aria-expanded={open} onClick={() => setOpen(!open)}
+            aria-label={t('{period} by region', { period: label(period) })}>
+            {open ? <ExpandLess /> : <ExpandMore />}
+          </IconButton>
+        </Tooltip>
+      </TableCell>
+      <TableCell>
+        <Typography variant="body2" style={{ fontWeight: 600 }}>{label(period)}</Typography>
+        <Typography variant="caption" color="textSecondary">
+          {t('{count, plural, one {# region} other {# regions}}', { count: regions.length })}
+        </Typography>
+      </TableCell>
+      <TableCell>{period.programme.code}</TableCell>
+      <TableCell><MusterCount row={period} /></TableCell>
+      <TableCell align="right">{(paid ? paid.households : period.households).toLocaleString()}</TableCell>
+      <TableCell align="right">{(paid ? paid.present_days : period.present_days).toLocaleString()}</TableCell>
+      <TableCell align="right">{formatMoney(paid ? paid.amount : period.amount)}</TableCell>
+      <TableCell>
+        <StatusChip status={chip} label={t(word)} />
+        {paid && <Typography variant="caption" color="textSecondary" display="block">
+          {paid.name} · {paid.status}<br />
+          {t('by {by}, {when}', { by: paid.generated_by, when: formatDateTime(paid.generated_at) })}
+        </Typography>}
+      </TableCell>
+      <TableCell align="right">
+        {period.state === 'READY' && canGenerate && <Button size="small" variant="contained" color="primary"
+          onClick={() => onGenerate(period)}>{t('Generate payroll')}</Button>}
+        {period.state === 'WAITING' && <Tooltip title={t('Every muster roll of the month, in every location, must be approved first')}>
+          <span><Button size="small" disabled>{t('Generate payroll')}</Button></span>
+        </Tooltip>}
+      </TableCell>
+    </TableRow>
+    {open && regions.map((region) => <TableRow key={region.name || '-'} style={{ verticalAlign: 'top', background: '#fafafa' }}>
+      <TableCell padding="checkbox" />
+      <TableCell style={{ paddingLeft: 24 }}>
+        <Typography variant="body2">{region.name || t('No region')}</Typography>
+      </TableCell>
+      <TableCell />
+      <TableCell><MusterCount row={region} openMuster={openMuster} /></TableCell>
+      <TableCell align="right">{region.households.toLocaleString()}</TableCell>
+      <TableCell align="right">{region.present_days.toLocaleString()}</TableCell>
+      <TableCell align="right">{formatMoney(region.amount)}</TableCell>
+      <TableCell colSpan={2}>
+        {!paid && <Typography variant="caption" color="textSecondary">
+          {region.open.length ? t('Waiting for muster rolls') : t('Ready')}
+        </Typography>}
+      </TableCell>
+    </TableRow>)}
+  </>;
+}
+
 export default function PayrollPeriods({ request, openMuster }) {
   const t = useT();
   const [state, setState] = useState(null);
@@ -113,57 +196,23 @@ export default function PayrollPeriods({ request, openMuster }) {
   if (!state) return error ? <Typography role="alert" color="error">{error}</Typography> : <CircularProgress size={24} />;
   return <>
     <Typography variant="body2" color="textSecondary" gutterBottom>
-      {t('Each programme pays a region once a month, for every approved muster roll of its subprojects there. A period can be paid once all its muster rolls are approved.')}
+      {t('Each programme has one payroll a month, for every approved muster roll of its subprojects in every location. A month can be paid once all its muster rolls are approved. Open a month to see it by region.')}
     </Typography>
     <Notice error={error} notice={notice} />
     {!state.periods.length && <EmptyState icon={Payment} title={t('No muster rolls to pay yet')}>
-      {t('Periods appear here as soon as a subproject has a muster roll, and become ready for payroll once every muster roll of the region and month is approved.')}
+      {t('Months appear here as soon as a subproject has a muster roll, and become ready for payroll once every muster roll of the month is approved.')}
     </EmptyState>}
     {!!state.periods.length && <div style={{ overflowX: 'auto' }}>
       <Table size="small">
         <TableHead><TableRow>
-          <TableCell>{t('Region · month')}</TableCell><TableCell>{t('Programme')}</TableCell><TableCell>{t('Muster rolls')}</TableCell>
+          <TableCell padding="checkbox" /><TableCell>{t('Month')}</TableCell><TableCell>{t('Programme')}</TableCell>
+          <TableCell>{t('Muster rolls')}</TableCell>
           <TableCell align="right">{t('Households')}</TableCell><TableCell align="right">{t('Present days')}</TableCell>
           <TableCell align="right">{t('Amount (TZS)')}</TableCell><TableCell>{t('Payroll')}</TableCell><TableCell />
         </TableRow></TableHead>
         <TableBody>
-          {state.periods.map((period) => {
-            const [chip, word] = STATE[period.state];
-            const paid = period.payroll;
-            return <TableRow key={`${period.programme.id}-${period.region.id}-${period.year}-${period.month}`} hover
-              style={{ verticalAlign: 'top' }}>
-              <TableCell><Typography variant="body2" style={{ fontWeight: 600 }}>{label(period)}</Typography></TableCell>
-              <TableCell>{period.programme.code}</TableCell>
-              <TableCell>
-                <Typography variant="body2">
-                  {t('{total} in all · {approved} approved', { total: period.musters, approved: period.approved })}
-                  {period.paid ? ` · ${t('{paid} paid', { paid: period.paid })}` : ''}
-                </Typography>
-                {!!period.open.length && <Typography variant="caption" color="textSecondary" component="div">
-                  {t('Still open:')} {period.open.map((roll, index) => <span key={roll.id}>
-                    {index > 0 && ', '}<Link component="button" variant="caption" style={{ textAlign: "left", verticalAlign: "baseline" }} onClick={() => openMuster(roll.id)}>{roll.spd}</Link>
-                  </span>)}
-                </Typography>}
-              </TableCell>
-              <TableCell align="right">{(paid ? paid.households : period.households).toLocaleString()}</TableCell>
-              <TableCell align="right">{(paid ? paid.present_days : period.present_days).toLocaleString()}</TableCell>
-              <TableCell align="right">{formatMoney(paid ? paid.amount : period.amount)}</TableCell>
-              <TableCell>
-                <StatusChip status={chip} label={t(word)} />
-                {paid && <Typography variant="caption" color="textSecondary" display="block">
-                  {paid.name} · {paid.status}<br />
-                  {t('by {by}, {when}', { by: paid.generated_by, when: formatDateTime(paid.generated_at) })}
-                </Typography>}
-              </TableCell>
-              <TableCell align="right">
-                {period.state === 'READY' && state.can_generate && <Button size="small" variant="contained" color="primary"
-                  onClick={() => setGenerating(period)}>{t('Generate payroll')}</Button>}
-                {period.state === 'WAITING' && <Tooltip title={t('Every muster roll of the region and month must be approved first')}>
-                  <span><Button size="small" disabled>{t('Generate payroll')}</Button></span>
-                </Tooltip>}
-              </TableCell>
-            </TableRow>;
-          })}
+          {state.periods.map((period) => <PeriodRows key={`${period.programme.id}-${period.year}-${period.month}`}
+            period={period} canGenerate={state.can_generate} onGenerate={setGenerating} openMuster={openMuster} />)}
         </TableBody>
       </Table>
     </div>}
