@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
-  Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography,
+  Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Tab, Tabs, Typography,
 } from '@material-ui/core';
-import { RegisterList, pwpMessage } from './PwpHouseholdRegistration';
+import { RegisterList, SelfTargeting, pwpMessage } from './PwpHouseholdRegistration';
 import usePwpRequest from '../hooks/usePwpRequest';
 import { useT } from './pwpUi';
 import {
@@ -19,6 +19,7 @@ function RegisterDialog({ benefitPlan, onClose }) {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [registered, setRegistered] = useState(false);
+  const [tab, setTab] = useState('targeted');
 
   const load = useCallback(() => request(PLAN_REGISTRATION, { plan: benefitPlan.id })
     .then((data) => setInfo(data?.pwpPlanRegistration || null))
@@ -43,14 +44,24 @@ function RegisterDialog({ benefitPlan, onClose }) {
         {!error && !info && <CircularProgress size={24} />}
         {info && <>
           <Typography variant="body2" color="textSecondary" gutterBottom>
-            {t("Households in your location are listed straight away. A household is listed when it is within the programme's approved locations, its PMT score is {cutoff}, and at least one member is aged {min}–{max} without a recorded disability. Registered households become active beneficiaries of this plan straight away.", { cutoff, min: minAge, max: maxAge })}
+            {t("Households in your location are listed straight away. A household is listed when it is within the programme's approved locations, is not enrolled in PCT, its PMT score is {cutoff}, and at least one member is aged {min}–{max} without a recorded disability. Registered households become active beneficiaries of this plan straight away.", { cutoff, min: minAge, max: maxAge })}
           </Typography>
           {info.locations_change_pending && <Typography variant="body2" color="textSecondary" gutterBottom>
             {t("A change to the programme's locations is awaiting review. Until it is approved, the approved locations apply.")}
           </Typography>}
-          <RegisterList request={request} benefitPlanId={benefitPlan.id} canRegister area={info.registration_area}
+          <Tabs value={tab} onChange={(_, next) => setTab(next)} indicatorColor="primary" textColor="primary"
+            style={{ marginBottom: 16, borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
+            <Tab value="targeted" label={t('Targeted households')} />
+            <Tab value="self" label={t('Self-targeting')} />
+          </Tabs>
+          {tab === 'targeted' && <RegisterList request={request} benefitPlanId={benefitPlan.id} canRegister
+            area={info.registration_area}
             programme={{ name: benefitPlan.name, registration_remaining: info.registration_remaining }}
-            onRegistered={() => { setRegistered(true); load(); }} />
+            onRegistered={() => { setRegistered(true); load(); }} />}
+          {tab === 'self' && <SelfTargeting request={request} benefitPlanId={benefitPlan.id} canRegister
+            area={info.registration_area}
+            programme={{ id: info.programme?.id, name: benefitPlan.name, registration_remaining: info.registration_remaining }}
+            onRegistered={() => { setRegistered(true); load(); }} />}
           {info.registration_area?.reason === 'NO_PROGRAMME_LOCATIONS'
             && rights.some((right) => [RIGHT_PWP_LOCATION_SUBMIT, RIGHT_PWP_LOCATION_APPROVE].includes(right))
             && <Button color="primary" href={`${process.env.PUBLIC_URL || ''}/${ROUTE_PROGRAMME_LOCATIONS}/${benefitPlan.id}`}>

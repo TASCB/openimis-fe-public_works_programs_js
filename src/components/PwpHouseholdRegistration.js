@@ -8,9 +8,10 @@ import {
 
 /*
  * Household registration for a PWP programme: households from the registry that meet the programme's criteria
- * (in the facilitator's assigned location, within the programme's approved locations; PMT score above the
- * cut-off; a member aged 18-65 without a recorded disability), shown with their members; tick rows (or a whole
- * page) and register them in one go.
+ * (in the facilitator's assigned location, within the programme's approved locations; not enrolled in PCT; PMT score
+ * above the cut-off; a member aged 18-65 without a recorded disability), shown with their members; tick rows (or a
+ * whole page) and register them in one go (SRS FR 3.1.1). Self-targeting (FR 3.1.2) registers households of a
+ * village with fewer than 10 enrolled households whatever their PMT score.
  */
 
 export const PROGRAMME = `query PwpProgramme($id: UUID!) { pwpProgramme(programmeId: $id) }`;
@@ -19,6 +20,12 @@ const CANDIDATES = `query PwpRegistrationCandidates($id: UUID!, $search: String,
 }`;
 const PLAN_CANDIDATES = `query PwpPlanCandidates($plan: UUID!, $search: String, $first: Int, $offset: Int) {
   pwpPlanCandidates(benefitPlanId: $plan, search: $search, first: $first, offset: $offset)
+}`;
+const SELF_VILLAGES = `query PwpSelfTargetingVillages($id: UUID, $plan: UUID) {
+  pwpSelfTargetingVillages(programmeId: $id, benefitPlanId: $plan)
+}`;
+const SELF_CANDIDATES = `query PwpSelfTargetingCandidates($village: Int!, $id: UUID, $plan: UUID, $search: String, $first: Int, $offset: Int) {
+  pwpSelfTargetingCandidates(villageId: $village, programmeId: $id, benefitPlanId: $plan, search: $search, first: $first, offset: $offset)
 }`;
 const REGISTERED = `query PwpRegisteredHouseholds($id: UUID!, $search: String, $first: Int, $offset: Int) {
   pwpRegisteredHouseholds(programmeId: $id, search: $search, first: $first, offset: $offset)
@@ -78,7 +85,8 @@ function HouseholdCells({ household }) {
     </TableCell>
     <TableCell><Members members={household.members} /></TableCell>
     <TableCell>
-      {Number.isFinite(score) ? score.toLocaleString(undefined, { maximumFractionDigits: 3 }) : household.pmt_score}
+      {household.pmt_score == null || household.pmt_score === '' ? '—'
+        : Number.isFinite(score) ? score.toLocaleString(undefined, { maximumFractionDigits: 3 }) : household.pmt_score}
       {household.cutoff && <Typography variant="caption" color="textSecondary" display="block">
         {t('cut-off {value}', { value: Number(household.cutoff) })}
       </Typography>}
@@ -146,7 +154,9 @@ function useDebounced(value, delay = 400) {
  * Eligible households with members, filters and bulk registration. With `benefitPlanId` it registers straight into
  * that household benefit plan (its PWP programme is set up on first use); otherwise into `programme`.
  */
-export function RegisterList({ request, programme, canRegister, onRegistered, benefitPlanId, area }) {
+export function RegisterList({
+  request, programme, canRegister, onRegistered, benefitPlanId, area, village,
+}) {
   const t = useT();
   const [searchText, setSearchText] = useState('');
   const search = useDebounced(searchText.trim());
@@ -165,13 +175,15 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
   const filters = { search: search || null, first: pageSize, offset: page * pageSize };
   // the facilitator's own area is loaded straight away; with no area there is nothing to list
   const blocked = !area || !!area.reason;
-  const fetched = usePaged(request, benefitPlanId ? PLAN_CANDIDATES : CANDIDATES,
-    benefitPlanId ? { plan: benefitPlanId, ...filters } : { id: programme.id, ...filters }, !blocked, refresh);
+  // self-targeting lists one village's households, whatever their PMT score
+  const owner = benefitPlanId ? { plan: benefitPlanId } : { id: programme.id };
+  const fetched = usePaged(request, village ? SELF_CANDIDATES : benefitPlanId ? PLAN_CANDIDATES : CANDIDATES,
+    village ? { village: village.id, ...owner, ...filters } : { ...owner, ...filters }, !blocked, refresh);
   const list = blocked ? { loading: false, error: '', total: 0, rows: [] } : fetched;
 
   const selectable = list.rows.filter((row) => !row.blocked).map((row) => row.id);
   const tickedOnPage = selectable.filter((id) => selected.has(id)).length;
-  const limit = Math.min(MAX_BATCH, programme.registration_remaining ?? MAX_BATCH);
+  const limit = Math.min(MAX_BATCH, programme.registration_remaining ?? MAX_BATCH, village ? village.open : MAX_BATCH);
   const tooMany = selected.size > limit;
   const toggle = (ids, checked) => {
     const next = new Set(selected);
@@ -182,12 +194,13 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
   const register = async () => {
     setConfirming(false); setSaving(true); setError(''); setNotice('');
     try {
+      const targeting = village ? { targeting: 'SELF_TARGETED' } : {};
       const data = await request(EXECUTE, benefitPlanId
         ? {
           action: 'register_plan_households',
-          data: { benefit_plan_id: benefitPlanId, household_ids: [...selected] },
+          data: { benefit_plan_id: benefitPlanId, household_ids: [...selected], ...targeting },
         }
-        : { action: 'register_households', data: { programme_id: programme.id, household_ids: [...selected] } });
+        : { action: 'register_households', data: { programme_id: programme.id, household_ids: [...selected], ...targeting } });
       const registered = data?.executePwp?.result?.registered ?? selected.size;
       setNotice(t('{count, plural, one {# household was} other {# households were}} registered in {programme}.', { count: registered, programme: programme.name }));
       setSelected(new Set());
@@ -203,7 +216,7 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
   if (blocked) return <RegistrationArea area={area} />;
   return <>
     <RegistrationArea area={area} />
-    {!benefitPlanId && <TextField label={t('Search household code or member name')} value={searchText} style={{ minWidth: 360 }}
+    {(!benefitPlanId || village) && <TextField label={t('Search household code or member name')} value={searchText} style={{ minWidth: 360 }}
       onChange={(event) => setSearchText(event.target.value)} />}
 
     <Paper variant="outlined" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
@@ -246,7 +259,8 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
           {!list.loading && !list.rows.length && <TableRow><TableCell colSpan={6} align="center">
             <Typography color="textSecondary">
               {search ? t('No household matches this search.')
-                : t('No household in your area meets the criteria, or all of them are registered.')}
+                : village ? t('No household of {village} can be self-targeted: each is registered, enrolled in PCT, or has no member aged 18–65 without a recorded disability.', { village: village.name })
+                  : t('No household in your area meets the criteria, or all of them are registered.')}
             </Typography>
           </TableCell></TableRow>}
           {list.rows.map((household) => (
@@ -275,6 +289,7 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
       <DialogTitle>{t('Register {count, plural, one {# household} other {# households}}?', { count: selected.size })}</DialogTitle>
       <DialogContent><DialogContentText>
         {t('{count, plural, one {The household joins} other {The # households join}} {programme} as active beneficiaries straight away.', { count: selected.size, programme: programme.name })}
+        {village && ` ${t('They are recorded as self-targeted.')}`}
       </DialogContentText></DialogContent>
       <DialogActions>
         <Button onClick={() => setConfirming(false)}>{t('Cancel')}</Button>
@@ -283,6 +298,90 @@ export function RegisterList({ request, programme, canRegister, onRegistered, be
         </Button>
       </DialogActions>
     </Dialog>
+  </>;
+}
+
+/**
+ * Self-targeting (SRS FR 3.1.2): the villages, mitaa and shehia of the facilitator's area where the programme has
+ * fewer than 10 enrolled households; choosing one lists its households for registration whatever their PMT score
+ * (still not in PCT, and with a member aged 18-65 without a recorded disability), up to 10 enrolled there.
+ */
+export function SelfTargeting({
+  request, programme, benefitPlanId, canRegister, onRegistered, area,
+}) {
+  const t = useT();
+  const [state, setState] = useState({ loading: true, error: '', villages: [], below: 10 });
+  const [village, setVillage] = useState(null);
+  const [search, setSearch] = useState('');
+  const blocked = !area || !!area.reason;
+  const load = useCallback(() => {
+    if (blocked) return;
+    setState((old) => ({ ...old, loading: true, error: '' }));
+    request(SELF_VILLAGES, benefitPlanId ? { plan: benefitPlanId } : { id: programme.id }).then((data) => {
+      const result = data?.pwpSelfTargetingVillages || {};
+      setState({ loading: false, error: '', villages: result.villages || [], below: result.below || 10 });
+    }).catch((failure) => setState({ loading: false, error: pwpMessage(failure.message), villages: [], below: 10 }));
+  }, [request, benefitPlanId, programme.id, blocked]);
+  useEffect(() => { load(); }, [load]);
+
+  if (blocked) return <RegistrationArea area={area} />;
+  if (village) {
+    return <>
+      <Button size="small" color="primary" onClick={() => { setVillage(null); load(); }} style={{ marginBottom: 8 }}>
+        {t('← All villages')}
+      </Button>
+      <Typography variant="subtitle1" style={{ fontWeight: 600 }}>{village.label}</Typography>
+      <Typography variant="body2" color="textSecondary" gutterBottom>
+        {t('{enrolled, plural, one {# household is} other {# households are}} enrolled here: up to {open} more can be self-targeted.', { enrolled: village.enrolled, open: village.open })}
+      </Typography>
+      <RegisterList request={request} programme={programme} benefitPlanId={benefitPlanId} canRegister={canRegister}
+        area={area} village={village} onRegistered={() => {
+          onRegistered();
+          setVillage(null);
+          load();
+        }} />
+    </>;
+  }
+  const term = search.trim().toLowerCase();
+  const shown = state.villages.filter((row) => !term || row.label.toLowerCase().includes(term));
+  return <>
+    <RegistrationArea area={area} />
+    <Typography variant="body2" color="textSecondary" gutterBottom>
+      {t('Villages, mitaa and shehia of your area where the programme has fewer than {below} enrolled households. Households there may come forward and be registered whatever their PMT score, until the village has {below}.', { below: state.below })}
+    </Typography>
+    <TextField label={t('Search village')} value={search} style={{ minWidth: 320 }}
+      onChange={(event) => setSearch(event.target.value)} />
+    {state.error && <Typography role="alert" color="error">{state.error}</Typography>}
+    <div style={{ overflowX: 'auto', marginTop: 16 }}>
+      <Table size="small">
+        <TableHead><TableRow>
+          <TableCell>{t('Village')}</TableCell><TableCell>{t('Ward')}</TableCell><TableCell>{t('District')}</TableCell>
+          <TableCell align="right">{t('Enrolled households')}</TableCell><TableCell align="right">{t('Can still join')}</TableCell>
+          <TableCell />
+        </TableRow></TableHead>
+        <TableBody>
+          {state.loading && <TableRow><TableCell colSpan={6} align="center"><CircularProgress size={24} /></TableCell></TableRow>}
+          {!state.loading && !shown.length && <TableRow><TableCell colSpan={6} align="center">
+            <Typography color="textSecondary">
+              {term ? t('No village matches this search.')
+                : t('Every village of your area has at least {below} enrolled households.', { below: state.below })}
+            </Typography>
+          </TableCell></TableRow>}
+          {!state.loading && shown.map((row) => <TableRow key={row.id} hover>
+            <TableCell><Typography variant="body2" style={{ fontWeight: 600 }}>{row.name}</Typography></TableCell>
+            <TableCell>{row.ward}</TableCell>
+            <TableCell>{row.district}</TableCell>
+            <TableCell align="right">{row.enrolled.toLocaleString()}</TableCell>
+            <TableCell align="right">{row.open.toLocaleString()}</TableCell>
+            <TableCell align="right">
+              <Button size="small" color="primary" variant="outlined" onClick={() => setVillage(row)}>
+                {t('Self-target households')}
+              </Button>
+            </TableCell>
+          </TableRow>)}
+        </TableBody>
+      </Table>
+    </div>
   </>;
 }
 
@@ -304,16 +403,19 @@ function RegisteredList({ request, programme, refreshKey }) {
       <Table size="small">
         <TableHead><TableRow>
           <TableCell>{t('Household')}</TableCell><TableCell>{t('Village')}</TableCell><TableCell>{t('Members')}</TableCell>
-          <TableCell>{t('PMT at registration')}</TableCell><TableCell>{t('Status')}</TableCell><TableCell>{t('Registered on')}</TableCell>
+          <TableCell>{t('PMT at registration')}</TableCell><TableCell>{t('Targeting')}</TableCell>
+          <TableCell>{t('Status')}</TableCell><TableCell>{t('Registered on')}</TableCell>
         </TableRow></TableHead>
         <TableBody>
-          {!list.loading && !list.rows.length && <TableRow><TableCell colSpan={6} align="center">
+          {!list.loading && !list.rows.length && <TableRow><TableCell colSpan={7} align="center">
             <Typography color="textSecondary">
               {search ? t('No registered household matches this search.') : t('No household has been registered in this programme yet.')}
             </Typography>
           </TableCell></TableRow>}
           {list.rows.map((household) => <TableRow key={household.id}>
             <HouseholdCells household={household} />
+            <TableCell>{household.targeting === 'SELF_TARGETED'
+              ? <Chip size="small" variant="outlined" label={t('Self-targeted')} /> : t('Targeted')}</TableCell>
             <TableCell>{t(roleLabel(household.status))}</TableCell>
             <TableCell>{household.registered_at ? new Date(household.registered_at).toLocaleDateString() : ''}</TableCell>
           </TableRow>)}
@@ -350,17 +452,21 @@ export default function PwpHouseholdRegistration({ request, programmeId, onRegis
   return <>
     <Typography variant="h6">{t('Household registration')}</Typography>
     <Typography variant="body2" color="textSecondary" gutterBottom>
-      {t("Households listed for registration are in your assigned location, within the programme's approved locations, have a PMT score above {cutoff}, and have at least one member aged 18–65 without a recorded disability.", {
+      {t("Households listed for registration are in your assigned location, within the programme's approved locations, are not enrolled in PCT, have a PMT score above {cutoff}, and have at least one member aged 18–65 without a recorded disability.", {
         cutoff: programme.pmt_cutoff == null ? t('their own PMT cut-off') : Number(programme.pmt_cutoff),
       })}
     </Typography>
     <Tabs value={current} onChange={(_, next) => setTab(next)} indicatorColor="primary" textColor="primary"
       style={{ marginBottom: 16, borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
       {canRegister && <Tab value="register" label={t('Register households')} />}
+      {canRegister && <Tab value="self" label={t('Self-targeting')} />}
       <Tab value="registered" label={`${t('Registered')} (${(programme.registered || 0).toLocaleString()})`} />
     </Tabs>
     {current === 'register'
       && <RegisterList request={request} programme={programme} canRegister={canRegister} onRegistered={registered}
+        area={programme.registration_area} />}
+    {current === 'self'
+      && <SelfTargeting request={request} programme={programme} canRegister={canRegister} onRegistered={registered}
         area={programme.registration_area} />}
     {current === 'registered'
       && <RegisteredList request={request} programme={programme} refreshKey={refresh} />}
