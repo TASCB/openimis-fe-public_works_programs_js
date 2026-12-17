@@ -10,7 +10,7 @@ import {
   EmptyState, Section, formatMonth, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
 import {
-  ROUTE_MUSTER_ROLLS, ROUTE_PAYROLLS, ROUTE_PROGRAMME_LOCATIONS, ROUTE_SECTORS, ROUTE_SUBPROJECTS,
+  ROUTE_COMMITTEES, ROUTE_MUSTER_ROLLS, ROUTE_PAYROLLS, ROUTE_PROGRAMME_LOCATIONS, ROUTE_SECTORS, ROUTE_SUBPROJECTS,
 } from '../constants';
 
 /*
@@ -24,6 +24,7 @@ const PAGES = {
   subprojects: (filter) => `/${ROUTE_SUBPROJECTS}${filter ? `?stage=${filter}` : ''}`,
   musterRolls: (filter) => `/${ROUTE_MUSTER_ROLLS}${filter ? `?status=${filter}` : ''}`,
   payrolls: () => `/${ROUTE_PAYROLLS}`,
+  committees: (filter) => `/${ROUTE_COMMITTEES}${filter ? `?status=${filter}` : ''}`,
   settings: () => '/publicWorksPrograms/settings',
   sectors: (filter) => `/${ROUTE_SECTORS}${filter ? `?tab=${filter}` : ''}`,
   programmeLocations: () => `/${ROUTE_PROGRAMME_LOCATIONS}`,

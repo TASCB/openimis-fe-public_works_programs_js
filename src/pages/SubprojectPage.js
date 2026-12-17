@@ -185,7 +185,8 @@ export default function SubprojectPage({ match }) {
   const spdId = match?.params?.spd_uuid;
   const [spd, setSpd] = useState(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState(null);
+  // ?tab=staff (from the Committees page) opens straight on that tab
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab'));
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   // back from the edit page with ?saved=1
@@ -196,7 +197,7 @@ export default function SubprojectPage({ match }) {
   const load = useCallback(() => request(SPD, { id: spdId })
     .then((data) => { setSpd(data?.pwpSpd || null); setError(''); })
     .catch((failure) => setError(pwpMessage(failure.message))), [request, spdId]);
-  useEffect(() => { setSpd(null); setTab(null); load(); }, [load]);
+  useEffect(() => { setSpd(null); setTab(new URLSearchParams(window.location.search).get('tab')); load(); }, [load]);
   const back = () => historyPush(modulesManager, history, ROUTE_REF_SUBPROJECTS);
   const current = tab || (spd && TAB_FOR_STEP[spd.step]) || 'details';
   const remove = async () => {

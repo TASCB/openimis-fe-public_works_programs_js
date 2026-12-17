@@ -4,7 +4,7 @@
 import React from 'react';
 import flatten from 'flat';
 import {
-  Assessment, Assignment, Build, Category, Dashboard, EventNote, Payment, People, Room, Work,
+  Assessment, Assignment, Build, Category, Dashboard, EventNote, Group, Payment, People, Room, Work,
 } from '@material-ui/icons';
 import { FormattedMessage } from '@openimis/fe-core';
 import messages_en from './translations/en.json';
@@ -21,6 +21,7 @@ import SubprojectsPage from './pages/SubprojectsPage';
 import SubprojectPage from './pages/SubprojectPage';
 import CaptureSubprojectPage from './pages/CaptureSubprojectPage';
 import PayrollsPage from './pages/PayrollsPage';
+import CommitteesPage from './pages/CommitteesPage';
 import EditSubprojectPage from './pages/EditSubprojectPage';
 import SectorsPage from './pages/SectorsPage';
 import MusterRollPage from './pages/MusterRollPage';
@@ -96,6 +97,7 @@ import {
   ROUTE_MUSTER_ROLL,
   ROUTE_MUSTER_ROLLS,
   ROUTE_PAYROLLS,
+  ROUTE_COMMITTEES,
   ROUTE_HUB,
   ROUTE_REF_MUSTER_ROLL,
   ROUTE_REF_PROJECT_ACTIVITIES,
@@ -133,6 +135,7 @@ const DEFAULT_CONFIG = {
     { path: ROUTE_REPORTS, component: ReportsPage },
     { path: ROUTE_MUSTER_ROLLS, component: MusterRollsPage },
     { path: ROUTE_PAYROLLS, component: PayrollsPage },
+    { path: ROUTE_COMMITTEES, component: CommitteesPage },
     { path: `${ROUTE_MUSTER_ROLL}/:muster_uuid`, component: MusterRollPage },
     { path: ROUTE_CAPTURE_SUBPROJECT, component: CaptureSubprojectPage },
     { path: `${ROUTE_EDIT_SUBPROJECT}/:spd_uuid`, component: EditSubprojectPage },
@@ -200,6 +203,13 @@ const DEFAULT_CONFIG = {
       route: `/${ROUTE_PAYROLLS}`,
       filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
       id: 'publicWorksPrograms.payrolls',
+    },
+    {
+      text: <FormattedMessage module={MODULE_NAME} id="menu.committees" />,
+      icon: <Group />,
+      route: `/${ROUTE_COMMITTEES}`,
+      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      id: 'publicWorksPrograms.committees',
     },
     {
       text: <FormattedMessage module={MODULE_NAME} id="menu.lsps" />,

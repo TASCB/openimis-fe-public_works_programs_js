@@ -957,5 +957,22 @@
   "They are recorded as self-targeted.": "Zinarekodiwa kama zilizojitambulisha zenyewe.",
   "Villages, mitaa and shehia of your area where the programme has fewer than {below} enrolled households. Households there may come forward and be registered whatever their PMT score, until the village has {below}.": "Vijiji, mitaa na shehia za eneo lako ambapo programu ina kaya zilizoandikishwa chini ya {below}. Kaya za huko zinaweza kujitokeza na kusajiliwa bila kujali alama yao ya PMT, hadi kijiji kifikie kaya {below}.",
   "{enrolled, plural, one {# household is} other {# households are}} enrolled here: up to {open} more can be self-targeted.": "{enrolled, plural, one {Kaya # imeandikishwa} other {Kaya # zimeandikishwa}} hapa: hadi kaya {open} zaidi zinaweza kujitambulisha.",
-  "← All villages": "← Vijiji vyote"
+  "← All villages": "← Vijiji vyote",
+  "A committee to register": "Kamati inahitaji kusajiliwa",
+  "Committees (CMC)": "Kamati (CMC)",
+  "Committees are registered on an approved subproject's Committee & LSPs tab.": "Kamati husajiliwa kwenye kichupo cha Kamati na LSP cha mradi mdogo ulioidhinishwa.",
+  "Each approved subproject has a Community Management Committee. It is registered on the subproject's Committee & LSPs tab, reviewed by PAA then TMU, and once approved its members are recorded on muster rolls and paid.": "Kila mradi mdogo ulioidhinishwa una Kamati ya Usimamizi ya Jamii. Husajiliwa kwenye kichupo cha Kamati na LSP cha mradi mdogo, hupitiwa na PAA kisha TMU, na ikishaidhinishwa wanachama wake hurekodiwa kwenye madaftari ya mahudhurio na kulipwa.",
+  "Every approved subproject has a committee": "Kila mradi mdogo ulioidhinishwa una kamati",
+  "Formed {date}": "Iliundwa {date}",
+  "Its members are recorded on muster rolls": "Wanachama wake hurekodiwa kwenye madaftari ya mahudhurio",
+  "No committee found": "Hakuna kamati iliyopatikana",
+  "No committee yet": "Bado hakuna kamati",
+  "Not registered": "Haijasajiliwa",
+  "Search committee or subproject": "Tafuta kamati au mradi mdogo",
+  "To be corrected and sent again": "Irekebishwe na kutumwa tena",
+  "To be sent for review": "Itumwe kwa mapitio",
+  "Committees (CMC) awaiting your review": "Kamati (CMC) zinazosubiri mapitio yako",
+  "Approved subprojects without a committee (CMC)": "Miradi midogo iliyoidhinishwa isiyo na kamati (CMC)",
+  "Committees (CMC) returned for correction": "Kamati (CMC) zilizorudishwa kwa marekebisho",
+  "All committees": "Kamati zote"
 }

@@ -128,5 +128,10 @@
   "Daughter in law",
   "Potential",
   "Suspended",
-  "Graduated"
+  "Graduated",
+  "Committees (CMC) awaiting your review",
+  "Approved subprojects without a committee (CMC)",
+  "Committees (CMC) returned for correction",
+  "All committees",
+  "No committee yet"
 ]
