@@ -11,7 +11,7 @@ import {
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  STEPS, StatusChip, formatPeriod, pwpMessage, useStyles, useT,
+  Notice, STEPS, StatusChip, formatPeriod, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
 import { MODULE_NAME, ROUTE_REF_CAPTURE_SUBPROJECT, ROUTE_REF_SUBPROJECT } from '../constants';
 
@@ -122,6 +122,9 @@ export default function SubprojectsPage() {
   const open = (id) => historyPush(modulesManager, history, ROUTE_REF_SUBPROJECT, [id]);
   // opened from the hub with ?stage=…: start filtered on it
   const [initial] = useState(() => new URLSearchParams(window.location.search).get('stage'));
+  // back from capturing with ?captured=1, for someone who may capture but not open subprojects
+  const [captured] = useState(() => !!new URLSearchParams(window.location.search).get('captured'));
+  const listHidden = state.fetched && !state.error && !state.permissions.spd_search;
 
   const fetch = ({ filters = {}, page = 0, pageSize = 10 }) => {
     const value = (id) => filters[id]?.value || null;
@@ -144,6 +147,10 @@ export default function SubprojectsPage() {
 
   return <div className={classes.page}>
     <Helmet title={t('Subprojects')} />
+    <Notice notice={captured ? t('The subproject was saved and sent to review.') : ''} />
+    {listHidden && <Typography color="textSecondary" style={{ margin: '8px 0' }}>
+      {t('You may capture subprojects. Seeing the list of subprojects needs the right to view them.')}
+    </Typography>}
     <ProgrammesContext.Provider value={{ programmes: state.programmes, sectors: state.sectors }}>
     <Searcher
       module={MODULE_NAME}
@@ -182,7 +189,7 @@ export default function SubprojectsPage() {
       enableActionButtons
       searcherActionsPosition="header-right"
       searcherActions={[{
-        label: t('Capture subproject'), icon: <Add />, authorized: !!state.permissions.capture,
+        label: t('Capture subproject'), icon: <Add />, authorized: !!state.permissions.spd_capture,
         onClick: () => historyPush(modulesManager, history, ROUTE_REF_CAPTURE_SUBPROJECT,
           programmeFilter ? [`?programme=${programmeFilter}`] : undefined),
       }]}

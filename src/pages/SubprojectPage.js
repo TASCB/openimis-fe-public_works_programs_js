@@ -199,7 +199,10 @@ export default function SubprojectPage({ match }) {
     .catch((failure) => setError(pwpMessage(failure.message))), [request, spdId]);
   useEffect(() => { setSpd(null); setTab(new URLSearchParams(window.location.search).get('tab')); load(); }, [load]);
   const back = () => historyPush(modulesManager, history, ROUTE_REF_SUBPROJECTS);
-  const current = tab || (spd && TAB_FOR_STEP[spd.step]) || 'details';
+  // the Committee & LSPs tab is for those with a CMC or LSP right
+  const staffTab = !!spd && ['cmc_search', 'cmc_register', 'lsp_search', 'lsp_register']
+    .some((right) => spd.permissions[`staff_${right}`]);
+  const current = (tab === 'staff' && !staffTab ? null : tab) || (spd && TAB_FOR_STEP[spd.step]) || 'details';
   const remove = async () => {
     setBusy(true); setActionError('');
     try {
@@ -240,7 +243,7 @@ export default function SubprojectPage({ match }) {
           style={{ borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
           <Tab value="details" label={t('Subproject')} />
           <Tab value="participants" label={`${t('Participants')} (${(spd.participants || 0).toLocaleString()})`} />
-          <Tab value="staff" label={`${t('Committee & LSPs')}${spd.cmc ? '' : ' ·'}`} />
+          {staffTab && <Tab value="staff" label={`${t('Committee & LSPs')}${spd.cmc ? '' : ' ·'}`} />}
           <Tab value="musters" label={`${t('Muster rolls')} (${spd.muster_rolls.length})`} />
           <Tab value="progress" label={`${t('Progress & completion')}${spd.status === 'APPROVED' && !spd.progress?.has_baseline ? ' ·' : ''}`} />
           <Tab value="history" label={t('History')} />

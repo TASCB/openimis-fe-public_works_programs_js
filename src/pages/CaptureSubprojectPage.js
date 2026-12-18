@@ -10,6 +10,9 @@ import {
 } from '../components/pwpUi';
 import { ROUTE_REF_SUBPROJECT, ROUTE_REF_SUBPROJECTS } from '../constants';
 
+// the rights that open one subproject (as the backend's SPD_OPENERS); without them a capture returns to the list
+const OPENERS = ['spd_search', 'spd_update'];
+
 /*
  * Capture a subproject (SPD) on its own page, through the six-step data sheet. The programmes the user may capture
  * for come from the subprojects list; ?programme=… (the list's programme filter) narrows them to one.
@@ -24,14 +27,20 @@ export default function CaptureSubprojectPage() {
   const modulesManager = useModulesManager();
   const history = useHistory();
   const [programmeId] = useState(() => new URLSearchParams(window.location.search).get('programme') || '');
-  const [state, setState] = useState({ loaded: false, programmes: [], allowed: false, error: '' });
+  const [state, setState] = useState({
+    loaded: false, programmes: [], allowed: false, opens: false, error: '',
+  });
   useEffect(() => {
     let active = true;
     request(PROGRAMMES).then((data) => {
       if (!active) return;
       const result = data?.pwpSpds || {};
       setState({
-        loaded: true, programmes: result.programmes || [], allowed: !!result.permissions?.capture, error: '',
+        loaded: true,
+        programmes: result.programmes || [],
+        allowed: !!result.permissions?.spd_capture,
+        opens: OPENERS.some((right) => result.permissions?.[right]),
+        error: '',
       });
     }).catch((failure) => active && setState({
       loaded: true, programmes: [], allowed: false, error: pwpMessage(failure.message),
@@ -49,7 +58,9 @@ export default function CaptureSubprojectPage() {
   } else {
     body = <SubprojectDataSheet request={request} programmes={state.programmes}
       programmeId={state.programmes.some((item) => item.id === programmeId) ? programmeId : ''}
-      onCancel={back} onSaved={(id) => historyPush(modulesManager, history, ROUTE_REF_SUBPROJECT, [id])} />;
+      onCancel={back}
+      onSaved={(id) => (state.opens ? historyPush(modulesManager, history, ROUTE_REF_SUBPROJECT, [id])
+        : historyPush(modulesManager, history, ROUTE_REF_SUBPROJECTS, ['?captured=1']))} />;
   }
   return <div className={classes.page}>
     <Helmet title={t('Capture subproject')} />

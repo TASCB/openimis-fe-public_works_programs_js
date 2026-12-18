@@ -974,5 +974,6 @@
   "Committees (CMC) awaiting your review": "Kamati (CMC) zinazosubiri mapitio yako",
   "Approved subprojects without a committee (CMC)": "Miradi midogo iliyoidhinishwa isiyo na kamati (CMC)",
   "Committees (CMC) returned for correction": "Kamati (CMC) zilizorudishwa kwa marekebisho",
-  "All committees": "Kamati zote"
+  "All committees": "Kamati zote",
+  "You may capture subprojects. Seeing the list of subprojects needs the right to view them.": "Unaweza kusajili miradi midogo. Kuona orodha ya miradi midogo kunahitaji ruhusa ya kuiona."
 }

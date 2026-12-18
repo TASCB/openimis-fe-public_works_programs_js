@@ -69,8 +69,11 @@ import {
   RIGHT_ACTIVITY_TYPE_SEARCH,
   RIGHT_ACTIVITY_TYPE_UPDATE,
   RIGHT_PROJECT_ACTIVITY_SEARCH,
-  RIGHT_PWP_CAPTURE,
-  RIGHT_PWP_CMC_LSP_MANAGE,
+  RIGHT_PWP_CMC_SEARCH,
+  RIGHT_PWP_LSP_REGISTER,
+  RIGHT_PWP_LSP_SEARCH,
+  RIGHT_PWP_SPD_CAPTURE,
+  RIGHT_PWP_SPD_SEARCH,
   RIGHT_PWP_LOCATION_APPROVE,
   RIGHT_PWP_LOCATION_SUBMIT,
   RIGHT_PWP_SETTINGS_MANAGE,
@@ -187,7 +190,8 @@ const DEFAULT_CONFIG = {
       text: <FormattedMessage module={MODULE_NAME} id="menu.subprojects" />,
       icon: <Work />,
       route: `/${ROUTE_SUBPROJECTS}`,
-      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      // capturing starts from this page, so it opens for those who may only capture
+      filter: (rights) => [RIGHT_PWP_SPD_SEARCH, RIGHT_PWP_SPD_CAPTURE].some((right) => rights.includes(right)),
       id: 'publicWorksPrograms.subprojects',
     },
     {
@@ -208,15 +212,14 @@ const DEFAULT_CONFIG = {
       text: <FormattedMessage module={MODULE_NAME} id="menu.committees" />,
       icon: <Group />,
       route: `/${ROUTE_COMMITTEES}`,
-      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH),
+      filter: (rights) => rights.includes(RIGHT_PWP_CMC_SEARCH),
       id: 'publicWorksPrograms.committees',
     },
     {
       text: <FormattedMessage module={MODULE_NAME} id="menu.lsps" />,
       icon: <People />,
       route: `/${ROUTE_LSPS}`,
-      filter: (rights) => rights.includes(RIGHT_WORK_ATTENDANCE_SEARCH)
-        && [RIGHT_PWP_CMC_LSP_MANAGE, RIGHT_PWP_CAPTURE].some((right) => rights.includes(right)),
+      filter: (rights) => [RIGHT_PWP_LSP_SEARCH, RIGHT_PWP_LSP_REGISTER].some((right) => rights.includes(right)),
       id: 'publicWorksPrograms.lsps',
     },
     {

@@ -84,8 +84,15 @@ export const ROUTE_MUSTER_ROLLS = 'publicWorksPrograms/musterRolls';
 export const ROUTE_PAYROLLS = 'publicWorksPrograms/payrolls';
 export const ROUTE_COMMITTEES = 'publicWorksPrograms/committees';
 export const ROUTE_HUB = 'publicWorksPrograms/hub';
-// CMCs and LSPs (CS-PW SRS FR 3.1.9)
-export const RIGHT_PWP_CMC_LSP_MANAGE = 215018;
+// subprojects (SRS FR 3.1.6-3.1.8): seeing them, capturing a data sheet and editing one are separate rights
+export const RIGHT_PWP_SPD_SEARCH = 215040;
+export const RIGHT_PWP_SPD_CAPTURE = 215041;
+export const RIGHT_PWP_SPD_UPDATE = 215042;
+// CMCs and LSPs (CS-PW SRS FR 3.1.5, 3.1.9): seeing and registering each are separate rights
+export const RIGHT_PWP_CMC_SEARCH = 215043;
+export const RIGHT_PWP_CMC_REGISTER = 215044;
+export const RIGHT_PWP_LSP_SEARCH = 215045;
+export const RIGHT_PWP_LSP_REGISTER = 215046;
 export const RIGHT_PWP_LSP_CAPTURE = 215014;
 export const ROUTE_LSPS = 'publicWorksPrograms/lsps';
 export const ROUTE_REPORTS = 'publicWorksPrograms/reports';

@@ -187,7 +187,11 @@ function AssignDialog({
 export default function SubprojectStaff({ request, spd, onChanged }) {
   const t = useT();
   const { cmc } = spd;
-  const can = spd.permissions.staff_manage;
+  // seeing and registering the committee, and the LSPs, are four separate rights
+  const can = spd.permissions.staff_cmc_register;
+  const canLsp = spd.permissions.staff_lsp_register;
+  const seesCmc = can || spd.permissions.staff_cmc_search;
+  const seesLsps = canLsp || spd.permissions.staff_lsp_search;
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [ending, setEnding] = useState(null);
@@ -212,6 +216,7 @@ export default function SubprojectStaff({ request, spd, onChanged }) {
   }
   return <>
     <Notice error={error} notice={notice} />
+    {seesCmc && <>
     <Typography variant="subtitle1" gutterBottom>{t('Community Management Committee')}</Typography>
     {!cmc && <>
       <Typography color="textSecondary" gutterBottom>{t('No committee registered yet.')}</Typography>
@@ -256,8 +261,10 @@ export default function SubprojectStaff({ request, spd, onChanged }) {
               : t('The committee was returned for correction.'))} />
       </div>}
     </>}
+    </>}
 
-    <Typography variant="subtitle1" gutterBottom style={{ marginTop: 24 }}>{t('Local Service Providers')}</Typography>
+    {seesLsps && <>
+    <Typography variant="subtitle1" gutterBottom style={{ marginTop: seesCmc ? 24 : 0 }}>{t('Local Service Providers')}</Typography>
     {!spd.lsps.length && <Typography color="textSecondary" gutterBottom>{t('No LSP assigned yet.')}</Typography>}
     {!!spd.lsps.length && <Table size="small">
       <TableHead><TableRow>
@@ -270,12 +277,13 @@ export default function SubprojectStaff({ request, spd, onChanged }) {
           <TableCell>{lsp.skill || '—'}</TableCell>
           <TableCell>{lsp.phone}</TableCell>
           <TableCell>{formatDate(lsp.assignment.start_date)} – {lsp.assignment.end_date ? formatDate(lsp.assignment.end_date) : t('open')}</TableCell>
-          <TableCell align="right">{can && !lsp.assignment.end_date && <Button size="small" onClick={() => setEnding(lsp)}>{t('End assignment')}</Button>}</TableCell>
+          <TableCell align="right">{canLsp && !lsp.assignment.end_date && <Button size="small" onClick={() => setEnding(lsp)}>{t('End assignment')}</Button>}</TableCell>
         </TableRow>)}
       </TableBody>
     </Table>}
-    {can && <Button variant="outlined" color="primary" startIcon={<Add />} style={{ marginTop: 8 }}
+    {canLsp && <Button variant="outlined" color="primary" startIcon={<Add />} style={{ marginTop: 8 }}
       onClick={() => setAssigning(true)}>{t('Assign an LSP')}</Button>}
+    </>}
 
     <CommitteeDialog open={editing} cmc={cmc} spd={spd} request={request} onClose={() => setEditing(false)}
       onSaved={async () => { setEditing(false); setNotice(t('The committee was saved.')); await onChanged(); }} />

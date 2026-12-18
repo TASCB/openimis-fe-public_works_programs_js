@@ -159,7 +159,7 @@ export default function LspsPage() {
   }).then((result) => { setData(result?.pwpLsps || null); setError(''); })
     .catch((failure) => setError(pwpMessage(failure.message))), [request, search, inactive, page]);
   useEffect(() => { const timer = setTimeout(load, 300); return () => clearTimeout(timer); }, [load]);
-  const can = data?.permissions?.manage;
+  const can = data?.permissions?.lsp_register;
   const deactivate = async () => {
     const row = deactivating;
     setDeactivating(null); setBusy(true); setError('');
