@@ -7,6 +7,7 @@ import {
 } from '@material-ui/core';
 import { makeStyles } from '@material-ui/core/styles';
 import { ChevronLeft, InboxOutlined } from '@material-ui/icons';
+import { SearcherPane } from '@openimis/fe-core';
 
 /*
  * Building blocks shared by the Public Works pages, so programme, subproject, participant and muster screens look
@@ -64,6 +65,17 @@ export function Section({
     <Divider />
     <div className={classes.body}>{children}</div>
   </Paper>;
+}
+
+/**
+ * The "Search criteria" panel of openIMIS lists (fe-core's SearcherPane, as the Searcher shows it), for the Public
+ * Works tables that load their own rows: the filter fields go inside; Search reloads and Reset clears them.
+ */
+export function SearchCriteria({ children, onSearch, onReset }) {
+  return <div style={{ marginBottom: 16 }}>
+    <SearcherPane module="publicWorksPrograms" refresh={onSearch} reset={onReset}
+      filterPane={<Grid item xs={12}><Grid container spacing={2} alignItems="flex-end">{children}</Grid></Grid>} />
+  </div>;
 }
 
 /** One label and value, as in the summary blocks of every PWP page. */
