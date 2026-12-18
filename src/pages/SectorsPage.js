@@ -10,7 +10,7 @@ import {
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatDateTime, pwpMessage, useSelection,
+  EmptyState, Notice, SearchCriteria, Section, SelectionBar, StatusChip, formatDate, formatDateTime, pwpMessage, useSelection,
   useStyles, useT,
 } from '../components/pwpUi';
 
@@ -412,6 +412,8 @@ export default function SectorsPage() {
   const [bulk, setBulk] = useState(null);
   const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') || 'sectors'));
   const selection = useSelection();
+  const [search, setSearch] = useState('');
+  const [active, setActive] = useState('');
   const load = useCallback(() => request(SECTORS)
     .then((data) => { setState(data?.pwpSectors || null); setError(''); })
     .catch((failure) => setError(pwpMessage(failure.message))), [request]);
@@ -427,6 +429,10 @@ export default function SectorsPage() {
   const selectable = (state?.sectors || []).filter((sector) => !sector.pending).map((sector) => sector.id);
   const ticked = selectable.filter((id) => selection.has(id)).length;
   const chosen = (state?.sectors || []).filter((sector) => selection.has(sector.id));
+  const needle = search.trim().toLowerCase();
+  const sectors = (state?.sectors || []).filter((sector) => (!needle
+    || `${sector.code} ${sector.name} ${sector.description || ''}`.toLowerCase().includes(needle))
+    && (!active || (active === 'ACTIVE') === sector.is_active));
   const propose = <Button variant="contained" color="primary" startIcon={<Add />} onClick={() => setProposing({})}>
     {t('Propose a sector')}
   </Button>;
@@ -439,6 +445,20 @@ export default function SectorsPage() {
         {t('Only active sectors can be chosen when a subproject is captured. New sectors and changes take effect once a second user approves them. Deactivate a sector instead of removing it: subprojects already under it keep it.')}
       </Typography>
     </Section>
+    <SearchCriteria onSearch={load} onReset={() => { setSearch(''); setActive(''); }}>
+      <Grid item xs={12} md={4}>
+        <TextField fullWidth label={t('Search code, name or description')} value={search}
+          onChange={(event) => setSearch(event.target.value)} />
+      </Grid>
+      <Grid item xs={12} md={3}>
+        <TextField select fullWidth label={t('Status')} value={active} onChange={(event) => setActive(event.target.value)}
+          SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+          <MenuItem value="">{t('All')}</MenuItem>
+          <MenuItem value="ACTIVE">{t('Active')}</MenuItem>
+          <MenuItem value="INACTIVE">{t('Inactive')}</MenuItem>
+        </TextField>
+      </Grid>
+    </SearchCriteria>
     <Paper className={classes.paper}>
       <Tabs value={tab} onChange={(_, next) => { setTab(next); setNotice(''); }} indicatorColor="primary" textColor="primary"
         style={{ borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
@@ -480,7 +500,10 @@ export default function SectorsPage() {
               {permissions.manage && <TableCell />}
             </TableRow></TableHead>
             <TableBody>
-              {state.sectors.map((sector) => <TableRow key={sector.id} hover selected={selection.has(sector.id)}
+              {!sectors.length && <TableRow><TableCell colSpan={8} align="center">
+                <Typography variant="body2" color="textSecondary">{t('No sector matches these filters')}</Typography>
+              </TableCell></TableRow>}
+              {sectors.map((sector) => <TableRow key={sector.id} hover selected={selection.has(sector.id)}
                 style={{ opacity: sector.is_active ? 1 : 0.6 }}>
                 {permissions.manage && <TableCell padding="checkbox">
                   <Tooltip title={sector.pending ? t('A change to this sector is awaiting review') : ''}>
