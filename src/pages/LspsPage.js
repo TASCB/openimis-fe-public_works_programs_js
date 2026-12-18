@@ -8,7 +8,7 @@ import { Add } from '@material-ui/icons';
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  Confirm, EmptyState, Notice, Section, formatDate, pwpMessage, useStyles, useT,
+  Confirm, EmptyState, Notice, SearchCriteria, Section, formatDate, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
 import { GENDER_LABEL } from '../components/SubprojectStaff';
 
@@ -172,16 +172,20 @@ export default function LspsPage() {
 
   return <div className={classes.page}>
     <Helmet title={t('Local Service Providers')} />
+    <SearchCriteria onSearch={load} onReset={() => { setSearch(''); setInactive(false); setPage(0); }}>
+      <Grid item xs={12} md={4}>
+        <TextField fullWidth label={t('Search by name, phone or NIN')} value={search}
+          onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
+      </Grid>
+      <Grid item xs={12} md={3}>
+        <FormControlLabel control={<Switch checked={inactive} onChange={(event) => { setInactive(event.target.checked); setPage(0); }} />}
+          label={t('Show inactive')} />
+      </Grid>
+    </SearchCriteria>
     <Section title={t('Local Service Providers')} subtitle={t('Registered per PAA and assigned to subprojects, where they record attendance.')}
       actions={can && <Grid item><Button variant="contained" color="primary" startIcon={<Add />}
         onClick={() => setEditing({})}>{t('Register an LSP')}</Button></Grid>}>
       <Notice error={error} notice={notice} />
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
-        <TextField margin="dense" label={t('Search by name, phone or NIN')} value={search}
-          onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
-        <FormControlLabel control={<Switch checked={inactive} onChange={(event) => { setInactive(event.target.checked); setPage(0); }} />}
-          label={t('Show inactive')} />
-      </div>
       {data && !data.lsps.length && <EmptyState title={t('No LSP yet')}>
         {can ? t('Register the LSPs of your PAA, then assign them to subprojects.') : t('No LSP is registered in your area.')}
       </EmptyState>}
