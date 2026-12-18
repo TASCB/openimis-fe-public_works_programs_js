@@ -4,7 +4,7 @@ import {
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import PayrollPeriods from '../components/PayrollPeriods';
-import { Section, useStyles, useT } from '../components/pwpUi';
+import { useStyles, useT } from '../components/pwpUi';
 import { ROUTE_REF_MUSTER_ROLL, ROUTE_REF_PAYROLL } from '../constants';
 
 /*
@@ -19,10 +19,8 @@ export default function PayrollsPage() {
   const history = useHistory();
   return <div className={classes.page}>
     <Helmet title={t('Payroll')} />
-    <Section title={t('Payroll')}>
-      <PayrollPeriods request={request}
-        openMuster={(id) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [id])}
-        openPayroll={(id) => historyPush(modulesManager, history, ROUTE_REF_PAYROLL, [id])} />
-    </Section>
+    <PayrollPeriods request={request} title={t('Payroll')}
+      openMuster={(id) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [id])}
+      openPayroll={(id) => historyPush(modulesManager, history, ROUTE_REF_PAYROLL, [id])} />
   </div>;
 }

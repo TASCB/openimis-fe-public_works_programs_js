@@ -7,7 +7,7 @@ import {
 import { ExpandLess, ExpandMore, Payment } from '@material-ui/icons';
 import { stageChip } from '../pages/PayrollPage';
 import {
-  EmptyState, Notice, StatusChip, formatDate, formatDateTime, formatMoney, formatMonth, pwpMessage, useT,
+  EmptyState, Notice, SearchCriteria, Section, StatusChip, formatDate, formatDateTime, formatMoney, formatMonth, pwpMessage, useT,
 } from './pwpUi';
 
 /*
@@ -26,6 +26,20 @@ const STATE = {
   EMPTY: ['DRAFT', 'Nothing to pay'],
 };
 const label = (period) => formatMonth(period.year, period.month);
+const SHOWN = [
+  ['', 'All'],
+  ['READY', 'Ready for payroll'],
+  ['WAITING', 'Waiting for muster rolls'],
+  ['IN_PROGRESS', 'Payroll in review or payment'],
+  ['PAID', 'Paid'],
+];
+const shown = (period, filter) => {
+  if (!filter) return true;
+  const stage = period.payroll?.stage;
+  if (filter === 'PAID') return stage === 'PAID';
+  if (filter === 'IN_PROGRESS') return !!period.payroll && stage !== 'PAID';
+  return !period.payroll && period.state === filter;
+};
 
 function GenerateDialog({
   request, period, onClose, onDone,
@@ -185,7 +199,9 @@ function PeriodRows({
   </>;
 }
 
-export default function PayrollPeriods({ request, openMuster, openPayroll }) {
+export default function PayrollPeriods({
+  request, openMuster, openPayroll, title,
+}) {
   const t = useT();
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
@@ -193,13 +209,50 @@ export default function PayrollPeriods({ request, openMuster, openPayroll }) {
     new URLSearchParams(window.location.search).get('withdrawn') ? t('The payroll was withdrawn.') : '',
   );
   const [generating, setGenerating] = useState(null);
+  const blank = { programme: '', year: '', status: '' };
+  const [filters, setFilters] = useState(blank);
+  const set = (key) => (event) => setFilters({ ...filters, [key]: event.target.value });
   const load = useCallback(() => request(PERIODS)
     .then((data) => { setState(data?.pwpPayrollPeriods || null); setError(''); })
     .catch((failure) => setError(pwpMessage(failure.message))), [request]);
   useEffect(() => { load(); }, [load]);
 
-  if (!state) return error ? <Typography role="alert" color="error">{error}</Typography> : <CircularProgress size={24} />;
+  const criteria = <SearchCriteria onSearch={load} onReset={() => setFilters(blank)}>
+    <Grid item xs={12} md={4}>
+      <TextField select fullWidth label={t('Programme')} value={filters.programme} onChange={set('programme')}
+        SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+        <MenuItem value="">{t('All programmes')}</MenuItem>
+        {[...new Map((state?.periods || []).map((period) => [period.programme.id, period.programme])).values()]
+          .map((programme) => <MenuItem key={programme.id} value={programme.id}>
+            {programme.code}{programme.name ? ` · ${programme.name}` : ''}
+          </MenuItem>)}
+      </TextField>
+    </Grid>
+    <Grid item xs={12} md={2}>
+      <TextField select fullWidth label={t('Year')} value={filters.year} onChange={set('year')}
+        SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+        <MenuItem value="">{t('All')}</MenuItem>
+        {[...new Set((state?.periods || []).map((period) => period.year))].sort((a, b) => b - a)
+          .map((year) => <MenuItem key={year} value={year}>{year}</MenuItem>)}
+      </TextField>
+    </Grid>
+    <Grid item xs={12} md={3}>
+      <TextField select fullWidth label={t('Status')} value={filters.status} onChange={set('status')}
+        SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+        {SHOWN.map(([key, text]) => <MenuItem key={key} value={key}>{t(text)}</MenuItem>)}
+      </TextField>
+    </Grid>
+  </SearchCriteria>;
+  if (!state) {
+    return <>{criteria}<Section title={title}>
+      {error ? <Typography role="alert" color="error">{error}</Typography> : <CircularProgress size={24} />}
+    </Section></>;
+  }
+  const periods = state.periods.filter((period) => (!filters.programme || period.programme.id === filters.programme)
+    && (!filters.year || period.year === filters.year) && shown(period, filters.status));
   return <>
+    {criteria}
+    <Section title={title}>
     <Typography variant="body2" color="textSecondary" gutterBottom>
       {t('Each programme has one payroll a month, for every approved muster roll of its subprojects in every location. A month can be paid once all its muster rolls are approved. Open a month to see it by region.')}
     </Typography>
@@ -207,7 +260,8 @@ export default function PayrollPeriods({ request, openMuster, openPayroll }) {
     {!state.periods.length && <EmptyState icon={Payment} title={t('No muster rolls to pay yet')}>
       {t('Months appear here as soon as a subproject has a muster roll, and become ready for payroll once every muster roll of the month is approved.')}
     </EmptyState>}
-    {!!state.periods.length && <div style={{ overflowX: 'auto' }}>
+    {!!state.periods.length && !periods.length && <EmptyState icon={Payment} title={t('No month matches these filters')} />}
+    {!!periods.length && <div style={{ overflowX: 'auto' }}>
       <Table size="small">
         <TableHead><TableRow>
           <TableCell padding="checkbox" /><TableCell>{t('Month')}</TableCell><TableCell>{t('Programme')}</TableCell>
@@ -216,7 +270,7 @@ export default function PayrollPeriods({ request, openMuster, openPayroll }) {
           <TableCell align="right">{t('Amount (TZS)')}</TableCell><TableCell>{t('Payroll')}</TableCell><TableCell />
         </TableRow></TableHead>
         <TableBody>
-          {state.periods.map((period) => <PeriodRows key={`${period.programme.id}-${period.year}-${period.month}`}
+          {periods.map((period) => <PeriodRows key={`${period.programme.id}-${period.year}-${period.month}`}
             period={period} canGenerate={state.can_generate} onGenerate={setGenerating} openMuster={openMuster}
             openPayroll={openPayroll} />)}
         </TableBody>
@@ -224,5 +278,6 @@ export default function PayrollPeriods({ request, openMuster, openPayroll }) {
     </div>}
     <GenerateDialog request={request} period={generating} onClose={() => setGenerating(null)}
       onDone={(message) => { setGenerating(null); setNotice(message); load(); }} />
+    </Section>
   </>;
 }
