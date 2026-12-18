@@ -1129,5 +1129,6 @@
   "Unpaid: the payee received nothing": "Hajalipwa: mlipwaji hakupokea chochote",
   "Wrong amount paid": "Kiasi kisicho sahihi kimelipwa",
   "Wrong or closed account": "Akaunti si sahihi au imefungwa",
-  "{count, plural, one {# line} other {# lines}} · TZS {amount} due · TZS {outstanding} outstanding": "{count, plural, one {mstari #} other {mistari #}} · TZS {amount} kinastahili · TZS {outstanding} kinadaiwa"
+  "{count, plural, one {# line} other {# lines}} · TZS {amount} due · TZS {outstanding} outstanding": "{count, plural, one {mstari #} other {mistari #}} · TZS {amount} kinastahili · TZS {outstanding} kinadaiwa",
+  "Committee status": "Hali ya kamati"
 }

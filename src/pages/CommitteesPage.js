@@ -1,8 +1,8 @@
 /* eslint-disable camelcase */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Button, Chip, CircularProgress, Grid, MenuItem, Table, TableBody, TableCell, TableHead, TablePagination, TableRow,
-  TextField, Typography,
+  Button, CircularProgress, Grid, MenuItem, Tab, Table, TableBody, TableCell, TableHead, TablePagination, TableRow,
+  Tabs, TextField, Typography,
 } from '@material-ui/core';
 import { Group } from '@material-ui/icons';
 import {
@@ -126,11 +126,12 @@ export default function CommitteesPage() {
     <Helmet title={t('Committees (CMC)')} />
     <Section title={t('Committees (CMC)')}
       subtitle={t("Each approved subproject has a Community Management Committee. It is registered on the subproject's Committee & LSPs tab, reviewed by PAA then TMU, and once approved its members are recorded on muster rolls and paid.")}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-        {FILTERS.map(([key, label]) => <Chip key={key || 'all'} clickable color={status === key ? 'primary' : 'default'}
-          variant={status === key ? 'default' : 'outlined'} onClick={() => setStatus(key)}
+      <Tabs value={status || 'ALL'} variant="scrollable" scrollButtons="auto" indicatorColor="primary" textColor="primary"
+        aria-label={t('Committee status')} style={{ borderBottom: '1px solid rgba(0,0,0,0.12)', marginBottom: 16 }}
+        onChange={(_, next) => setStatus(next === 'ALL' ? '' : next)}>
+        {FILTERS.map(([key, label]) => <Tab key={key || 'ALL'} value={key || 'ALL'} style={{ textTransform: 'none', minWidth: 120 }}
           label={`${t(label)} (${counted(key).toLocaleString()})`} />)}
-      </div>
+      </Tabs>
       <Grid container spacing={2} style={{ marginBottom: 8 }}>
         <Grid item xs={12} md={3}>
           <TextField fullWidth select label={t('Programme')} value={programme} InputLabelProps={{ shrink: true }}
