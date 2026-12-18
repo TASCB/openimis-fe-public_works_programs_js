@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Grid, Table,
-  Link, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Link, MenuItem, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@material-ui/core';
 import {
   Add, AccountBalance, Edit, Event,
@@ -11,7 +11,7 @@ import { Alert } from '@material-ui/lab';
 import { Helmet } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  EmptyState, Notice, Section, SelectionBar, StatusChip, formatDate, formatMoney, formatMonth, pinnedLabel, pwpMessage,
+  EmptyState, Notice, SearchCriteria, Section, SelectionBar, StatusChip, formatDate, formatMoney, formatMonth, pinnedLabel, pwpMessage,
   useSelection, useStyles, useT,
 } from '../components/pwpUi';
 
@@ -334,6 +334,8 @@ export default function PwpSettingsPage() {
   const [months, setMonths] = useState(null);
   const [staffRates, setStaffRates] = useState(null);
   const selection = useSelection();
+  const [search, setSearch] = useState('');
+  const [onlyMissing, setOnlyMissing] = useState('');
   const load = useCallback(() => request(SETTINGS)
     .then((data) => {
       const rows = data?.pwpProgrammeSettings?.programmes || [];
@@ -347,12 +349,29 @@ export default function PwpSettingsPage() {
     .catch((failure) => setError(pwpMessage(failure.message))), [request]);
   useEffect(() => { load(); }, [load]);
   const missing = (programmes || []).filter((programme) => !programme.wage || !programme.working_days).length;
-  const ids = (programmes || []).map((programme) => programme.id);
+  const needle = search.trim().toLowerCase();
+  const shown = (programmes || []).filter((programme) => (!needle
+    || `${programme.code} ${programme.name}`.toLowerCase().includes(needle))
+    && (!onlyMissing || !programme.wage || !programme.working_days));
+  const ids = shown.map((programme) => programme.id);
   const ticked = ids.filter((id) => selection.has(id)).length;
   const chosen = () => programmes.filter((programme) => selection.has(programme.id));
 
   return <div className={classes.page}>
     <Helmet title={t('Wage & working days')} />
+    <SearchCriteria onSearch={load} onReset={() => { setSearch(''); setOnlyMissing(''); }}>
+      <Grid item xs={12} md={4}>
+        <TextField fullWidth label={t('Search programme code or name')} value={search}
+          onChange={(event) => setSearch(event.target.value)} />
+      </Grid>
+      <Grid item xs={12} md={3}>
+        <TextField select fullWidth label={t('Settings')} value={onlyMissing} onChange={(event) => setOnlyMissing(event.target.value)}
+          SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+          <MenuItem value="">{t('All programmes')}</MenuItem>
+          <MenuItem value="MISSING">{t('Missing a value')}</MenuItem>
+        </TextField>
+      </Grid>
+    </SearchCriteria>
     <Section title={t('Wage & working days')} subtitle={t("What each programme's muster rolls take when they are created")}>
       <Typography variant="body2" color="textSecondary" gutterBottom>
         {t('A programme needs both before its subprojects can create muster rolls. Changes apply to new muster rolls only; existing ones and their payrolls keep the values they took.')}
@@ -377,7 +396,7 @@ export default function PwpSettingsPage() {
         <Table size="small">
           <TableHead><TableRow>
             <TableCell padding="checkbox">
-              <Checkbox color="primary" checked={ticked === ids.length} indeterminate={ticked > 0 && ticked < ids.length}
+              <Checkbox color="primary" checked={!!ids.length && ticked === ids.length} indeterminate={ticked > 0 && ticked < ids.length}
                 inputProps={{ 'aria-label': t('Select every programme') }}
                 onChange={(event) => selection.toggle(ids, event.target.checked)} />
             </TableCell>
@@ -388,7 +407,10 @@ export default function PwpSettingsPage() {
             <TableCell>{t('CMC / LSP rates')}</TableCell>
           </TableRow></TableHead>
           <TableBody>
-            {programmes.map((programme) => <TableRow key={programme.id} hover selected={selection.has(programme.id)}>
+            {!shown.length && <TableRow><TableCell colSpan={6} align="center">
+              <Typography variant="body2" color="textSecondary">{t('No programme matches these filters')}</Typography>
+            </TableCell></TableRow>}
+            {shown.map((programme) => <TableRow key={programme.id} hover selected={selection.has(programme.id)}>
               <TableCell padding="checkbox">
                 <Checkbox color="primary" checked={selection.has(programme.id)}
                   inputProps={{ 'aria-label': t('Select {name}', { name: programme.code }) }}
