@@ -9,7 +9,7 @@ import { Print } from '@material-ui/icons';
 import { Helmet, useHistory } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  Confirm, EmptyState, EventHistory, Fact, Notice, ReviewActions, Section, SelectionBar, StatusChip, formatDate,
+  Confirm, EmptyState, EventHistory, Fact, Notice, ReviewActions, SearchCriteria, Section, SelectionBar, StatusChip, formatDate,
   formatDateTime, formatMoney, formatMonth, pwpMessage, useSelection, useStyles, useT,
 } from '../components/pwpUi';
 import { printEpaymentList, printPayrollShare, printReceipts } from '../components/pwpPrint';
@@ -369,7 +369,8 @@ function Payment({
     {payroll.stage === 'PAYMENT' && <Typography variant="body2" color="textSecondary" gutterBottom>
       {t('The payment module sends the lines with an account to MUSE in the payment window and records what MUSE reports paid; receipts follow automatically. Lines without an account, committee members and service providers are paid by other means and recorded here. A payee not paid, or paid less than due, is recorded as unpaid or underpaid.')}
     </Typography>}
-    <Grid container spacing={1} alignItems="flex-end">
+    <SearchCriteria onSearch={load}
+      onReset={() => { setFilters({ paa: '', type: '', state: '', search: '' }); setPage(0); }}>
       <Grid item xs={12} md={3}>
         <TextField select fullWidth margin="dense" label={t('PAA')} value={filters.paa} onChange={set('paa')}
           SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
@@ -396,7 +397,7 @@ function Payment({
       <Grid item xs={12} md={3}>
         <TextField fullWidth margin="dense" label={t('Search by name or line')} value={filters.search} onChange={set('search')} />
       </Grid>
-    </Grid>
+    </SearchCriteria>
     <Notice error={error} />
     <SelectionBar count={selection.selected.size} onClear={selection.clear}
       label={t('{count, plural, one {# line} other {# lines}} selected · TZS {amount}', { count: selection.selected.size, amount: formatMoney(selectedAmount) })}>
@@ -570,11 +571,10 @@ function Receipts({ payroll, request }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const selection = useSelection();
-  useEffect(() => {
-    request(RECEIPTS, { id: payroll.id, paa: paa || null, first: PAGE, offset: page * PAGE })
-      .then((result) => { setData(result?.pwpPaymentReceipts); setError(''); })
-      .catch((failure) => setError(pwpMessage(failure.message)));
-  }, [request, payroll.id, paa, page]);
+  const load = useCallback(() => request(RECEIPTS, { id: payroll.id, paa: paa || null, first: PAGE, offset: page * PAGE })
+    .then((result) => { setData(result?.pwpPaymentReceipts); setError(''); })
+    .catch((failure) => setError(pwpMessage(failure.message))), [request, payroll.id, paa, page]);
+  useEffect(() => { load(); }, [load]);
   const printSelected = async () => {
     const ids = Array.from(selection.selected);
     const rows = await allPages(request, RECEIPTS, { id: payroll.id, ids }, 'pwpPaymentReceipts', 'receipts');
@@ -589,12 +589,14 @@ function Receipts({ payroll, request }) {
     <Typography variant="body2" color="textSecondary" gutterBottom>
       {t('A payment receipt note for each line paid: electronic transfers as the payment module records them paid, and payments recorded here.')}
     </Typography>
-    <Grid container spacing={1} alignItems="flex-end">
+    <SearchCriteria onSearch={load} onReset={() => { setPaa(''); setPage(0); }}>
       <Grid item xs={12} md={4}><TextField select fullWidth margin="dense" label={t('PAA')} value={paa}
         onChange={(event) => { setPaa(event.target.value); setPage(0); }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
         <MenuItem value="">{t('All')}</MenuItem>
         {payroll.reviews.map((review) => <MenuItem key={review.paa.id} value={review.paa.id}>{review.paa.name}</MenuItem>)}
       </TextField></Grid>
+    </SearchCriteria>
+    <Grid container justify="flex-end">
       <Grid item><Button variant="outlined" startIcon={<Print />} disabled={!data?.total_count} onClick={printAll}>
         {t('Print all ({count})', { count: data?.total_count || 0 })}</Button></Grid>
     </Grid>
