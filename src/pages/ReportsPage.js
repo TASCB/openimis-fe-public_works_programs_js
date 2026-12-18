@@ -1,7 +1,8 @@
 /* eslint-disable camelcase */
 import React, { useEffect, useState } from 'react';
 import {
-  Button, CircularProgress, Grid, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Button, CircularProgress, Grid, MenuItem, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField,
+  Typography,
 } from '@material-ui/core';
 import { Assessment, GetApp, Print } from '@material-ui/icons';
 import { Helmet } from '@openimis/fe-core';
@@ -162,10 +163,11 @@ export default function ReportsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    request(CATALOGUE).then((data) => setCatalogue({
-      reports: data?.pwpReports?.reports || [], sectors: data?.pwpSectors?.sectors || [],
-      programmes: data?.pwpSpds?.programmes || [],
-    })).catch((failure) => setError(pwpMessage(failure.message)));
+    request(CATALOGUE).then((data) => {
+      const reports = data?.pwpReports?.reports || [];
+      setCatalogue({ reports, sectors: data?.pwpSectors?.sectors || [], programmes: data?.pwpSpds?.programmes || [] });
+      setCode((old) => old || reports[0]?.code || '');
+    }).catch((failure) => setError(pwpMessage(failure.message)));
   }, [request]);
   const chosen = catalogue?.reports.find((item) => item.code === code);
   const set = (key, name) => (event) => {
@@ -202,15 +204,14 @@ export default function ReportsPage() {
     <Section title={t('Reports')} subtitle={t('CS-PW reports for your area. Read them here, download them as Excel or print them.')}>
       <Notice error={error} />
       {!catalogue && !error && <CircularProgress size={24} />}
+      {catalogue && !!catalogue.reports.length && <Tabs value={code || false} variant="scrollable" scrollButtons="auto"
+        indicatorColor="primary" textColor="primary" aria-label={t('Report')}
+        style={{ borderBottom: '1px solid rgba(0,0,0,0.12)', marginBottom: 8 }}
+        onChange={(_, next) => { setCode(next); setReport(null); }}>
+        {catalogue.reports.map((item) => <Tab key={item.code} value={item.code} style={{ textTransform: 'none', minWidth: 120 }}
+          label={<span>{t(item.title)}<Typography variant="caption" color="textSecondary" display="block">{item.srs}</Typography></span>} />)}
+      </Tabs>}
       {catalogue && <Grid container spacing={2} alignItems="flex-end">
-        <Grid item xs={12} md={6}>
-          <TextField fullWidth select margin="dense" label={t('Report')} value={code}
-            onChange={(event) => { setCode(event.target.value); setReport(null); }}>
-            {catalogue.reports.map((item) => <MenuItem key={item.code} value={item.code}>
-              {t(item.title)} <Typography variant="caption" color="textSecondary" style={{ marginLeft: 8 }}>{item.srs}</Typography>
-            </MenuItem>)}
-          </TextField>
-        </Grid>
         <Grid item xs={6} md={3}>
           <TextField fullWidth select margin="dense" label={t('Programme')} value={filters.programme_id || ''}
             onChange={set('programme_id', (id) => catalogue.programmes.find((p) => p.id === id)?.code)}>
