@@ -88,6 +88,8 @@ export const ROUTE_REF_PAYROLL = 'publicWorksPrograms.route.payroll';
 // outside the electronic lists
 export const RIGHT_PWP_EPAYMENT_APPROVE = 215047;
 export const RIGHT_PWP_PAYMENT_RECORD = 215048;
+export const RIGHT_PWP_RECONCILIATION = 215049;
+export const RIGHT_PWP_PAYMENT_CASE = 215050;
 export const ROUTE_COMMITTEES = 'publicWorksPrograms/committees';
 export const ROUTE_HUB = 'publicWorksPrograms/hub';
 // subprojects (SRS FR 3.1.6-3.1.8): seeing them, capturing a data sheet and editing one are separate rights

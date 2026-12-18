@@ -222,13 +222,129 @@ function RecordDialog({
   </Dialog>;
 }
 
-function Payment({ payroll, request, act, reload }) {
+/* A payroll line's payment, as reconciled (FR 3.1.20): see the backend's reconciliation.py. */
+const LINE_STATE = {
+  PAID: ['APPROVED', 'Paid'],
+  UNDERPAID: ['RETURNED', 'Underpaid'],
+  UNPAID: ['RETURNED', 'Unpaid'],
+  UNDER_REVIEW: ['PAA_REVIEW', 'Case under review'],
+  ELECTRONIC: ['IN_REVIEW', 'On electronic lists, not yet paid'],
+  RETURNED: ['RETURNED', 'Returned unapplied'],
+  OUTSTANDING: ['DRAFT', 'To pay'],
+  NOT_ACCEPTED: ['NONE', 'Not yet accepted for payment'],
+};
+const lineState = (state, t) => <StatusChip status={LINE_STATE[state]?.[0] || 'NONE'} label={t(LINE_STATE[state]?.[1] || state)} />;
+const CASE_STATUS = {
+  IN_REVIEW: ['IN_REVIEW', 'Under review'],
+  RETURNED: ['RETURNED', 'Returned for correction'],
+  APPROVED: ['APPROVED', 'Approved'],
+  RESOLVED: ['APPROVED', 'Balance paid'],
+  CANCELLED: ['DRAFT', 'Cancelled'],
+};
+const caseStatus = (status, t) => <StatusChip status={CASE_STATUS[status]?.[0]} label={t(CASE_STATUS[status]?.[1] || status)} />;
+const CASE_KIND = { UNPAID: 'Unpaid', UNDERPAID: 'Underpaid' };
+
+/** Record a line as unpaid or underpaid (FR 3.1.20), or correct a returned case: why, and what was received. */
+function CaseDialog({
+  line, existing, payroll, act, onClose, onDone,
+}) {
+  const t = useT();
+  const today = new Date().toISOString().slice(0, 10);
+  const blank = {
+    kind: '', reason: '', note: '', amount_paid: '', channel: '', reference: '', paid_on: today,
+  };
+  const [values, setValues] = useState(blank);
+  useEffect(() => {
+    if (existing) {
+      setValues({
+        kind: existing.kind, reason: existing.reason, note: existing.note || '', amount_paid: existing.amount_paid || '',
+        channel: existing.channel || '', reference: existing.reference || '', paid_on: existing.paid_on || today,
+      });
+    } else if (line) setValues({ ...blank, kind: Number(line.paid) > 0 ? 'UNDERPAID' : '' });
+  }, [line, existing]);
+  if (!line && !existing) return null;
+  const paid = existing ? (existing.paid_before ? Number(existing.amount_due) : 0) : Number(line.paid);
+  const due = Number(existing ? existing.amount_due : line.amount);
+  const byHand = values.kind === 'UNDERPAID' && !(existing ? existing.paid_before : paid > 0);
+  const set = (key) => (event) => setValues({ ...values, [key]: event.target.value });
+  const ready = values.kind && values.reason && (values.reason !== 'OTHER' || values.note.trim())
+    && (values.kind === 'UNPAID' || (values.amount_paid !== '' && (!byHand || (values.channel && values.reference.trim() && values.paid_on))));
+  const submit = async () => {
+    const data = { ...values };
+    if (values.kind === 'UNPAID') ['amount_paid', 'channel', 'reference', 'paid_on'].forEach((key) => delete data[key]);
+    const ok = existing
+      ? await act.run('resubmit_payment_case', { case_id: existing.id, ...data }, 'The case was corrected and sent for review again.')
+      : await act.run('record_payment_case', { id: payroll.id, benefit_id: line.id, ...data },
+        'The case was recorded and sent for review.');
+    if (ok) onDone();
+  };
+  const payee = existing ? existing.payee : line.payee;
+  return <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <DialogTitle>{existing ? t('Correct the case') : t('Record unpaid or underpaid')}: {payee}</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        {t('Due TZS {due}; recorded paid TZS {paid}. The case is reviewed by the PAA, then TMU, before it counts in the reconciliation.', {
+          due: formatMoney(due), paid: formatMoney(paid),
+        })}
+      </DialogContentText>
+      {!existing && <TextField select fullWidth margin="dense" label={t('Case')} value={values.kind} onChange={set('kind')}>
+        <MenuItem value="UNPAID" disabled={paid > 0}>{t('Unpaid: the payee received nothing')}</MenuItem>
+        <MenuItem value="UNDERPAID">{t('Underpaid: the payee received less than due')}</MenuItem>
+      </TextField>}
+      <TextField select fullWidth margin="dense" label={t('Reason')} value={values.reason} onChange={set('reason')}>
+        {(payroll.reasons || []).map(([code, label]) => <MenuItem key={code} value={code}>{t(label)}</MenuItem>)}
+      </TextField>
+      <TextField fullWidth multiline rows={2} margin="dense" label={values.reason === 'OTHER' ? t('Explain the reason') : t('Note (optional)')}
+        value={values.note} onChange={set('note')} />
+      {values.kind === 'UNDERPAID' && <TextField fullWidth margin="dense" type="number" label={t('Amount the payee received (TZS)')}
+        value={values.amount_paid} onChange={set('amount_paid')} inputProps={{ min: 0, step: '0.01' }}
+        helperText={byHand ? t('Paid now by hand: it gets its receipt once the case is approved.') : t('Less than what was recorded paid.')} />}
+      {byHand && <>
+        <TextField select fullWidth margin="dense" label={t('Paid by')} value={values.channel} onChange={set('channel')}>
+          {payroll.channels.map((channel) => <MenuItem key={channel} value={channel}>{t(channel)}</MenuItem>)}
+        </TextField>
+        <TextField fullWidth margin="dense" label={t('Reference (voucher, cheque or transaction number)')} value={values.reference}
+          onChange={set('reference')} />
+        <TextField fullWidth margin="dense" type="date" label={t('Paid on')} value={values.paid_on} InputLabelProps={{ shrink: true }}
+          inputProps={{ max: today }} onChange={set('paid_on')} />
+      </>}
+      {act.error && <Typography role="alert" color="error">{act.error}</Typography>}
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={onClose}>{t('Cancel')}</Button>
+      <Button color="primary" variant="contained" disabled={act.busy || !ready} onClick={submit}>
+        {existing ? t('Send again') : t('Record and send for review')}
+      </Button>
+    </DialogActions>
+  </Dialog>;
+}
+
+function ReconciliationFacts({ progress }) {
+  const t = useT();
+  const states = progress.states;
+  return <Grid container spacing={2} style={{ marginBottom: 8 }}>
+    <Fact label={t('Due')} md={2}>TZS {formatMoney(progress.due)}</Fact>
+    <Fact label={t('Paid electronically')} md={2}>TZS {formatMoney(progress.paid_electronic)}</Fact>
+    <Fact label={t('Paid by hand')} md={2}>TZS {formatMoney(progress.paid_manual)}</Fact>
+    <Fact label={t('Outstanding')} md={2}>TZS {formatMoney(progress.outstanding)}</Fact>
+    <Fact label={t('Underpaid · unpaid')} md={2}>
+      {states.UNDERPAID.lines} · TZS {formatMoney(states.UNDERPAID.amount)}<br />
+      {states.UNPAID.lines} · TZS {formatMoney(states.UNPAID.amount)}
+    </Fact>
+    <Fact label={t('Cases under review')} md={2}>{states.UNDER_REVIEW.lines} · TZS {formatMoney(states.UNDER_REVIEW.amount)}</Fact>
+  </Grid>;
+}
+
+function Payment({
+  payroll, request, act, reload,
+}) {
   const t = useT();
   const [filters, setFilters] = useState({ paa: '', type: '', state: '', search: '' });
   const [page, setPage] = useState(0);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [recording, setRecording] = useState(false);
+  const [casing, setCasing] = useState(null);
   const selection = useSelection();
   const [amounts, setAmounts] = useState({});
   const load = useCallback(() => request(LINES, {
@@ -241,7 +357,7 @@ function Payment({ payroll, request, act, reload }) {
   const recordable = (data?.lines || []).filter((line) => line.recordable);
   const selectedAmount = Array.from(selection.selected).reduce((sum, id) => sum + Number(amounts[id] || 0), 0);
   const tick = (lines, checked) => {
-    setAmounts((old) => ({ ...old, ...Object.fromEntries(lines.map((line) => [line.id, line.amount])) }));
+    setAmounts((old) => ({ ...old, ...Object.fromEntries(lines.map((line) => [line.id, line.outstanding])) }));
     selection.toggle(lines.map((line) => line.id), checked);
   };
   const set = (key) => (event) => { setFilters({ ...filters, [key]: event.target.value }); setPage(0); };
@@ -249,39 +365,37 @@ function Payment({ payroll, request, act, reload }) {
     {!progress && <Typography variant="body2" color="textSecondary" gutterBottom>
       {t('Payment starts once the electronic payment lists are approved and the payroll is accepted.')}
     </Typography>}
-    {progress && <Grid container spacing={2} style={{ marginBottom: 8 }}>
-      <Fact label={t('Paid electronically')} md={3}>{progress.paid_electronic.lines} · TZS {formatMoney(progress.paid_electronic.amount)}</Fact>
-      <Fact label={t('Paid outside the lists')} md={3}>{progress.paid_manual.lines} · TZS {formatMoney(progress.paid_manual.amount)}</Fact>
-      <Fact label={t('On electronic lists, not yet paid')} md={3}>{progress.on_lists.lines} · TZS {formatMoney(progress.on_lists.amount)}</Fact>
-      <Fact label={t('To pay outside the lists')} md={3}>
-        {progress.not_on_a_list.lines + progress.unapplied.lines} · TZS {formatMoney(Number(progress.not_on_a_list.amount) + Number(progress.unapplied.amount))}
-        {!!progress.unapplied.lines && <Typography variant="caption" color="textSecondary" display="block">
-          {t('{count} returned unapplied by the provider', { count: progress.unapplied.lines })}</Typography>}
-      </Fact>
-    </Grid>}
+    {progress && <ReconciliationFacts progress={progress} />}
     {payroll.stage === 'PAYMENT' && <Typography variant="body2" color="textSecondary" gutterBottom>
-      {t('The payment module sends the lines with an account to MUSE in the payment window and records what MUSE reports paid; receipts follow automatically. Lines without an account, committee members and service providers are paid by other means and recorded here.')}
+      {t('The payment module sends the lines with an account to MUSE in the payment window and records what MUSE reports paid; receipts follow automatically. Lines without an account, committee members and service providers are paid by other means and recorded here. A payee not paid, or paid less than due, is recorded as unpaid or underpaid.')}
     </Typography>}
     <Grid container spacing={1} alignItems="flex-end">
-      <Grid item xs={12} md={3}><TextField select fullWidth margin="dense" label={t('PAA')} value={filters.paa} onChange={set('paa')}
-        SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
-        <MenuItem value="">{t('All')}</MenuItem>
-        {payroll.reviews.map((review) => <MenuItem key={review.paa.id} value={review.paa.id}>{review.paa.name}</MenuItem>)}
-      </TextField></Grid>
-      <Grid item xs={12} md={3}><TextField select fullWidth margin="dense" label={t('Payee type')} value={filters.type} onChange={set('type')}
-        SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
-        <MenuItem value="">{t('All')}</MenuItem>
-        {Object.entries(PAYEE).map(([key, text]) => <MenuItem key={key} value={key}>{t(text)}</MenuItem>)}
-      </TextField></Grid>
-      <Grid item xs={12} md={3}><TextField select fullWidth margin="dense" label={t('Payment')} value={filters.state} onChange={set('state')}
-        SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
-        <MenuItem value="">{t('All')}</MenuItem>
-        <MenuItem value="TO_RECORD">{t('To pay outside the lists')}</MenuItem>
-        <MenuItem value="ELECTRONIC">{t('On electronic lists, not yet paid')}</MenuItem>
-        <MenuItem value="PAID">{t('Paid')}</MenuItem>
-      </TextField></Grid>
-      <Grid item xs={12} md={3}><TextField fullWidth margin="dense" label={t('Search by name or line')} value={filters.search}
-        onChange={set('search')} /></Grid>
+      <Grid item xs={12} md={3}>
+        <TextField select fullWidth margin="dense" label={t('PAA')} value={filters.paa} onChange={set('paa')}
+          SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+          <MenuItem value="">{t('All')}</MenuItem>
+          {payroll.reviews.map((review) => <MenuItem key={review.paa.id} value={review.paa.id}>{review.paa.name}</MenuItem>)}
+        </TextField>
+      </Grid>
+      <Grid item xs={12} md={3}>
+        <TextField select fullWidth margin="dense" label={t('Payee type')} value={filters.type} onChange={set('type')}
+          SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+          <MenuItem value="">{t('All')}</MenuItem>
+          {Object.entries(PAYEE).map(([key, text]) => <MenuItem key={key} value={key}>{t(text)}</MenuItem>)}
+        </TextField>
+      </Grid>
+      <Grid item xs={12} md={3}>
+        <TextField select fullWidth margin="dense" label={t('Payment')} value={filters.state} onChange={set('state')}
+          SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+          <MenuItem value="">{t('All')}</MenuItem>
+          <MenuItem value="TO_RECORD">{t('To pay by hand')}</MenuItem>
+          {['OUTSTANDING', 'ELECTRONIC', 'RETURNED', 'UNDER_REVIEW', 'UNDERPAID', 'UNPAID', 'PAID'].map((key) => <MenuItem
+            key={key} value={key}>{t(LINE_STATE[key][1])}</MenuItem>)}
+        </TextField>
+      </Grid>
+      <Grid item xs={12} md={3}>
+        <TextField fullWidth margin="dense" label={t('Search by name or line')} value={filters.search} onChange={set('search')} />
+      </Grid>
     </Grid>
     <Notice error={error} />
     <SelectionBar count={selection.selected.size} onClear={selection.clear}
@@ -292,39 +406,64 @@ function Payment({ payroll, request, act, reload }) {
     {!data && !error && <CircularProgress size={24} />}
     {data && <>
       <Typography variant="caption" color="textSecondary">
-        {t('{count, plural, one {# line} other {# lines}} · TZS {amount}', { count: data.total_count, amount: formatMoney(data.amount) })}
+        {t('{count, plural, one {# line} other {# lines}} · TZS {amount} due · TZS {outstanding} outstanding', {
+          count: data.total_count, amount: formatMoney(data.amount), outstanding: formatMoney(data.outstanding),
+        })}
       </Typography>
-      <div style={{ overflowX: 'auto' }}><Table size="small">
-        <TableHead><TableRow>
-          <TableCell padding="checkbox">{payroll.permissions.record && <Checkbox size="small" disabled={!recordable.length}
-            checked={!!recordable.length && recordable.every((line) => selection.has(line.id))}
-            onChange={(event) => tick(recordable, event.target.checked)} inputProps={{ 'aria-label': t('Select all on this page') }} />}</TableCell>
-          <TableCell>{t('Payee')}</TableCell><TableCell>{t('Type')}</TableCell><TableCell>{t('Household')}</TableCell>
-          <TableCell>{t('PAA')}</TableCell><TableCell align="right">{t('Days')}</TableCell>
-          <TableCell align="right">{t('Amount (TZS)')}</TableCell><TableCell>{t('Payment')}</TableCell>
-        </TableRow></TableHead>
-        <TableBody>
-          {data.lines.map((line) => <TableRow key={line.id} hover>
-            <TableCell padding="checkbox">{payroll.permissions.record && line.recordable && <Checkbox size="small"
-              checked={selection.has(line.id)} onChange={(event) => tick([line], event.target.checked)}
-              inputProps={{ 'aria-label': line.payee }} />}</TableCell>
-            <TableCell>{line.payee}<Typography variant="caption" color="textSecondary" display="block">{line.code}</Typography></TableCell>
-            <TableCell>{t(PAYEE[line.payee_type] || line.payee_type)}</TableCell>
-            <TableCell>{line.household || '—'}</TableCell>
-            <TableCell>{line.paa}</TableCell>
-            <TableCell align="right">{line.days ?? '—'}</TableCell>
-            <TableCell align="right">{formatMoney(line.amount)}</TableCell>
-            <TableCell>
-              {line.paid && <StatusChip status="APPROVED" label={line.receipt ? `${t('Paid')} · ${line.receipt.number}` : t('Paid')} />}
-              {!line.paid && line.electronic && line.electronic.item !== 'UNAPPLIED' && <StatusChip status="IN_REVIEW"
-                label={`${t('Electronic')} · ${line.electronic.paylist}`} />}
-              {!line.paid && line.electronic?.item === 'UNAPPLIED' && <StatusChip status="RETURNED" label={t('Returned unapplied')} />}
-              {!line.paid && !line.electronic && <Typography variant="caption" color="textSecondary">
-                {line.recordable ? t('To pay outside the lists') : t('Not yet accepted for payment')}</Typography>}
-            </TableCell>
-          </TableRow>)}
-        </TableBody>
-      </Table></div>
+      <div style={{ overflowX: 'auto' }}>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell padding="checkbox">
+                {payroll.permissions.record && <Checkbox size="small" disabled={!recordable.length}
+                  checked={!!recordable.length && recordable.every((line) => selection.has(line.id))}
+                  onChange={(event) => tick(recordable, event.target.checked)} inputProps={{ 'aria-label': t('Select all on this page') }} />}
+              </TableCell>
+              <TableCell>{t('Payee')}</TableCell>
+              <TableCell>{t('Household')}</TableCell>
+              <TableCell>{t('PAA')}</TableCell>
+              <TableCell align="right">{t('Days')}</TableCell>
+              <TableCell align="right">{t('Due (TZS)')}</TableCell>
+              <TableCell align="right">{t('Paid (TZS)')}</TableCell>
+              <TableCell align="right">{t('Outstanding (TZS)')}</TableCell>
+              <TableCell>{t('Payment')}</TableCell>
+              <TableCell />
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {data.lines.map((line) => <TableRow key={line.id} hover style={{ verticalAlign: 'top' }}>
+              <TableCell padding="checkbox">
+                {payroll.permissions.record && line.recordable && <Checkbox size="small" checked={selection.has(line.id)}
+                  onChange={(event) => tick([line], event.target.checked)} inputProps={{ 'aria-label': line.payee }} />}
+              </TableCell>
+              <TableCell>
+                {line.payee}
+                <Typography variant="caption" color="textSecondary" display="block">
+                  {t(PAYEE[line.payee_type] || line.payee_type)} · {line.code}
+                </Typography>
+              </TableCell>
+              <TableCell>{line.household || '—'}</TableCell>
+              <TableCell>{line.paa}</TableCell>
+              <TableCell align="right">{line.days ?? '—'}</TableCell>
+              <TableCell align="right">{formatMoney(line.amount)}</TableCell>
+              <TableCell align="right">{formatMoney(line.paid)}</TableCell>
+              <TableCell align="right">{formatMoney(line.outstanding)}</TableCell>
+              <TableCell>
+                {lineState(line.state, t)}
+                {line.state === 'ELECTRONIC' && line.electronic && <Typography variant="caption" color="textSecondary" display="block">
+                  {line.electronic.paylist}
+                </Typography>}
+                {!!line.receipts.length && <Typography variant="caption" color="textSecondary" display="block">
+                  {line.receipts.map((receipt) => receipt.number).join(', ')}
+                </Typography>}
+              </TableCell>
+              <TableCell align="right">
+                {line.case_allowed && <Button size="small" onClick={() => setCasing(line)}>{t('Unpaid or underpaid')}</Button>}
+              </TableCell>
+            </TableRow>)}
+          </TableBody>
+        </Table>
+      </div>
       <TablePagination component="div" count={data.total_count} page={page} rowsPerPage={PAGE} rowsPerPageOptions={[PAGE]}
         onPageChange={(_, next) => setPage(next)} onChangePage={(_, next) => setPage(next)} />
     </>}
@@ -336,6 +475,91 @@ function Payment({ payroll, request, act, reload }) {
           }));
         if (ok) { setRecording(false); selection.clear(); load(); reload(); }
       }} />
+    {casing && <CaseDialog line={casing} payroll={payroll} act={act} onClose={() => setCasing(null)}
+      onDone={() => { setCasing(null); load(); reload(); }} />}
+  </>;
+}
+
+/** FR 3.1.20: the payroll's unpaid and underpaid cases, their review, correction and cancellation. */
+function Reconciliation({ payroll, act }) {
+  const t = useT();
+  const [correcting, setCorrecting] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
+  const [reason, setReason] = useState('');
+  const cases = payroll.cases || [];
+  return <>
+    <Typography variant="body2" color="textSecondary" gutterBottom>
+      {t('Payees not paid, or paid less than due. Each case is recorded from the Payment tab with its reason, reviewed by the PAA and then TMU, and stays until the balance is paid by hand. The subproject payment reconciliation report is under Reports.')}
+    </Typography>
+    {payroll.progress && <ReconciliationFacts progress={payroll.progress} />}
+    {!cases.length && <EmptyState title={t('No unpaid or underpaid cases')} />}
+    {!!cases.length && <div style={{ overflowX: 'auto' }}>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>{t('Payee')}</TableCell>
+            <TableCell>{t('Case')}</TableCell>
+            <TableCell>{t('Reason')}</TableCell>
+            <TableCell align="right">{t('Due (TZS)')}</TableCell>
+            <TableCell align="right">{t('Received (TZS)')}</TableCell>
+            <TableCell align="right">{t('Short (TZS)')}</TableCell>
+            <TableCell>{t('Status')}</TableCell>
+            <TableCell>{t('Review')}</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {cases.map((row) => <TableRow key={row.id} style={{ verticalAlign: 'top' }}>
+            <TableCell>
+              {row.payee}
+              <Typography variant="caption" color="textSecondary" display="block">{row.paa} · {row.line}</Typography>
+            </TableCell>
+            <TableCell>{t(CASE_KIND[row.kind])}</TableCell>
+            <TableCell>
+              {t(row.reason_label)}
+              {row.note && <Typography variant="caption" color="textSecondary" display="block">{row.note}</Typography>}
+              {row.reference && <Typography variant="caption" color="textSecondary" display="block">
+                {t(row.channel)} · {row.reference} · {formatDate(row.paid_on)}
+              </Typography>}
+            </TableCell>
+            <TableCell align="right">{formatMoney(row.amount_due)}</TableCell>
+            <TableCell align="right">{formatMoney(row.amount_paid)}</TableCell>
+            <TableCell align="right">{formatMoney(row.shortfall)}</TableCell>
+            <TableCell>
+              {caseStatus(row.status, t)}
+              <Typography variant="caption" color="textSecondary" display="block">
+                {t('by {by}, {when}', { by: row.recorded_by, when: formatDateTime(row.recorded_at) })}
+              </Typography>
+              {row.receipt && <Typography variant="caption" color="textSecondary" display="block">{row.receipt}</Typography>}
+            </TableCell>
+            <TableCell style={{ minWidth: 260 }}>
+              <ReviewActions review={row.review} busy={act.busy} what={`${t(CASE_KIND[row.kind])} · ${row.payee}`}
+                onDecide={(decision, comment) => act.run('review_payment_case', { case_id: row.id, decision, comment },
+                  decision === 'APPROVED' ? 'The decision on the case was recorded.' : 'The case was returned for correction.')} />
+              {row.mine && ['IN_REVIEW', 'RETURNED'].includes(row.status) && <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                {row.status === 'RETURNED' && <Button size="small" variant="outlined" onClick={() => setCorrecting(row)}>{t('Correct')}</Button>}
+                <Button size="small" onClick={() => { setCancelling(row); setReason(''); }}>{t('Cancel case')}</Button>
+              </div>}
+            </TableCell>
+          </TableRow>)}
+        </TableBody>
+      </Table>
+    </div>}
+    {correcting && <CaseDialog existing={correcting} payroll={payroll} act={act} onClose={() => setCorrecting(null)}
+      onDone={() => setCorrecting(null)} />}
+    <Dialog open={!!cancelling} onClose={() => setCancelling(null)} fullWidth maxWidth="sm">
+      <DialogTitle>{t('Cancel case')}</DialogTitle>
+      <DialogContent>
+        <DialogContentText>{t('The line goes back to what was recorded before the case. Say why.')}</DialogContentText>
+        <TextField autoFocus fullWidth multiline rows={2} label={t('Reason')} value={reason} onChange={(event) => setReason(event.target.value)} />
+        {act.error && <Typography role="alert" color="error">{act.error}</Typography>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setCancelling(null)}>{t('Back')}</Button>
+        <Button color="primary" variant="contained" disabled={act.busy || !reason.trim()} onClick={async () => {
+          if (await act.run('cancel_payment_case', { case_id: cancelling.id, reason }, 'The case was cancelled.')) setCancelling(null);
+        }}>{t('Cancel case')}</Button>
+      </DialogActions>
+    </Dialog>
   </>;
 }
 
@@ -474,6 +698,8 @@ export default function PayrollPage({ match }) {
           <Tab value="shares" label={t('PAA review')} />
           <Tab value="lists" label={t('Electronic payment lists')} />
           <Tab value="payment" label={t('Payment')} />
+          {payroll.permissions.reconciliation && <Tab value="reconciliation"
+            label={`${t('Reconciliation')}${payroll.cases?.length ? ` (${payroll.cases.length})` : ''}`} />}
           <Tab value="receipts" label={`${t('Receipts')}${payroll.receipts ? ` (${payroll.receipts})` : ''}`} />
           <Tab value="history" label={t('History')} />
         </Tabs>
@@ -481,6 +707,7 @@ export default function PayrollPage({ match }) {
           {current === 'shares' && <Shares payroll={payroll} request={request} act={act} />}
           {current === 'lists' && <EpaymentLists payroll={payroll} request={request} act={act} />}
           {current === 'payment' && <Payment payroll={payroll} request={request} act={act} reload={load} />}
+          {current === 'reconciliation' && <Reconciliation payroll={payroll} act={act} />}
           {current === 'receipts' && <Receipts payroll={payroll} request={request} />}
           {current === 'history' && <EventHistory events={payroll.events} />}
         </div>
