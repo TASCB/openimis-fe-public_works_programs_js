@@ -1130,5 +1130,15 @@
   "Wrong amount paid": "Kiasi kisicho sahihi kimelipwa",
   "Wrong or closed account": "Akaunti si sahihi au imefungwa",
   "{count, plural, one {# line} other {# lines}} · TZS {amount} due · TZS {outstanding} outstanding": "{count, plural, one {mstari #} other {mistari #}} · TZS {amount} kinastahili · TZS {outstanding} kinadaiwa",
-  "Committee status": "Hali ya kamati"
+  "Committee status": "Hali ya kamati",
+  "Actually paid, after unpaid and underpaid payments": "Kilicholipwa hasa, baada ya malipo yasiyolipwa na yaliyolipwa pungufu",
+  "After the {period} payroll": "Baada ya orodha ya malipo ya {period}",
+  "Earned to date": "Kilichostahili hadi sasa",
+  "Progress photo overdue for {days}.": "Picha ya maendeleo imechelewa kwa {days}.",
+  "The {period} payroll is fully paid: bring the data sheet up to date with a progress update for {period}.": "Orodha ya malipo ya {period} imelipwa yote: sasisha taarifa za mradi mdogo kwa taarifa ya maendeleo ya {period}.",
+  "of TZS {amount} earned": "kati ya TZS {amount} kilichostahili",
+  "Progress photo overdue": "Picha ya maendeleo imechelewa",
+  "Progress update due after payment": "Taarifa ya maendeleo inadaiwa baada ya malipo",
+  "Subprojects with a progress photo overdue": "Miradi midogo yenye picha ya maendeleo iliyochelewa",
+  "Subprojects to bring up to date after a payment": "Miradi midogo ya kusasisha baada ya malipo"
 }

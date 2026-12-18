@@ -204,5 +204,9 @@
   "Outstanding",
   "Returned unapplied",
   "Not yet accepted for payment",
-  "On electronic lists, not yet paid"
+  "On electronic lists, not yet paid",
+  "Progress photo overdue",
+  "Progress update due after payment",
+  "Subprojects with a progress photo overdue",
+  "Subprojects to bring up to date after a payment"
 ]

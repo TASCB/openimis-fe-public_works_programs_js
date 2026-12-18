@@ -34,6 +34,8 @@ const STAGES = [
   ['CHANGE_REVIEW', 'Exit or replacement under review'],
   ['ATTENDANCE', 'In attendance'],
   ['IN_PROGRESS', 'Work in progress'],
+  ['PHOTO_OVERDUE', 'Progress photo overdue'],
+  ['UPDATE_DUE', 'Progress update due after payment'],
   ['COMPLETION_SUBMITTED', 'Completion in review'],
   ['COMPLETED', 'Completed'],
   ['NOT_COMPLETED', 'Not completed'],

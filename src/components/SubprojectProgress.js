@@ -211,7 +211,7 @@ function OutputsTable({ rows, values, onChange }) {
 }
 
 function ProgressDialog({
-  open, progress, onClose, onSaved, request, spd,
+  open, progress, onClose, onSaved, request, spd, initialPeriod,
 }) {
   const t = useT();
   const [period, setPeriod] = useState('');
@@ -221,7 +221,7 @@ function ProgressDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const existing = progress.progress.find((row) => `${row.year}-${String(row.month).padStart(2, '0')}` === period);
-  useEffect(() => { if (open) { setPeriod(today().slice(0, 7)); setError(''); } }, [open]);
+  useEffect(() => { if (open) { setPeriod(initialPeriod || today().slice(0, 7)); setError(''); } }, [open, initialPeriod]);
   useEffect(() => {
     setPercent(existing ? String(Number(existing.progress_percent)) : '');
     setOutputs(Object.fromEntries((existing?.outputs || []).map((row) => [row.key, row.actual ?? ''])));
@@ -360,6 +360,7 @@ export default function SubprojectProgress({ request, spd, onChanged }) {
   const t = useT();
   const { progress, permissions } = spd;
   const [dialog, setDialog] = useState('');
+  const [duePeriod, setDuePeriod] = useState('');
   const [removing, setRemoving] = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
@@ -409,7 +410,12 @@ export default function SubprojectProgress({ request, spd, onChanged }) {
       <Fact label={t('Completed on')}>{progress.completed_on ? formatDate(progress.completed_on) : '—'}</Fact>
       <Fact label={t('Person-days (approved rolls)')}>{progress.to_date.person_days.toLocaleString()}</Fact>
       <Fact label={t('Committee and LSP days')}>{progress.to_date.staff_days.toLocaleString()}</Fact>
-      <Fact label={t('Paid to date')}>TZS {formatMoney(progress.to_date.amount_paid)}</Fact>
+      <Fact label={t('Earned to date')}>TZS {formatMoney(progress.to_date.amount_due)}</Fact>
+      <Fact label={t('Paid to date')}>
+        TZS {formatMoney(progress.to_date.amount_paid)}
+        {Number(progress.to_date.amount_paid) < Number(progress.to_date.amount_due) && <Typography variant="caption"
+          color="textSecondary" display="block">{t('Actually paid, after unpaid and underpaid payments')}</Typography>}
+      </Fact>
     </Grid>
     {status !== 'NOT_STARTED' && <Button size="small" startIcon={<Print />} style={{ marginTop: 8 }}
       onClick={() => { if (!printProgressReport(spd, t)) setError(t('Allow pop-ups for this site to print the report.')); }}>
@@ -419,6 +425,12 @@ export default function SubprojectProgress({ request, spd, onChanged }) {
     <Typography variant="subtitle1" style={{ marginTop: 24 }}>{t('Site photos')}</Typography>
     {!progress.has_baseline && <Typography variant="body2" style={{ color: '#e65100' }} gutterBottom>
       {t('No baseline photo yet: muster rolls cannot be submitted until one is uploaded.')}
+    </Typography>}
+    {!closed && progress.checkpoints.some((row) => row.status === 'OVERDUE') && <Typography variant="body2"
+      style={{ color: '#e65100' }} gutterBottom>
+      {t('Progress photo overdue for {days}.', {
+        days: progress.checkpoints.filter((row) => row.status === 'OVERDUE').map((row) => t('Day {day}', { day: row.day })).join(', '),
+      })}
     </Typography>}
     {status !== 'NOT_STARTED' && !!progress.checkpoints.length && <Table size="small" style={{ maxWidth: 640, marginBottom: 12 }}>
       <TableHead><TableRow>
@@ -461,6 +473,17 @@ export default function SubprojectProgress({ request, spd, onChanged }) {
       onClick={() => setDialog('photo')}>{t('Add photo')}</Button>}
 
     <Typography variant="subtitle1" style={{ marginTop: 24 }}>{t('Progress updates')}</Typography>
+    {!closed && (progress.updates_due || []).map((due) => <div key={due.payroll_id}
+      style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', color: '#e65100', marginBottom: 8 }}>
+      <Typography variant="body2">
+        {t('The {period} payroll is fully paid: bring the data sheet up to date with a progress update for {period}.', {
+          period: formatMonth(due.year, due.month),
+        })}
+      </Typography>
+      {permissions.progress && <Button size="small" variant="outlined" color="primary" onClick={() => {
+        setDuePeriod(`${due.year}-${String(due.month).padStart(2, '0')}`); setDialog('progress');
+      }}>{t('Report progress')}</Button>}
+    </div>)}
     {!progress.progress.length && <Typography variant="body2" color="textSecondary" gutterBottom>
       {status === 'NOT_STARTED' ? t('Progress is reported once the first muster roll starts the work.') : t('No progress reported yet.')}
     </Typography>}
@@ -472,18 +495,27 @@ export default function SubprojectProgress({ request, spd, onChanged }) {
       </TableRow></TableHead>
       <TableBody>
         {progress.progress.map((row) => <TableRow key={row.id}>
-          <TableCell>{formatMonth(row.year, row.month)}</TableCell>
+          <TableCell>
+            {formatMonth(row.year, row.month)}
+            {row.payroll && <Typography variant="caption" color="textSecondary" display="block">
+              {t('After the {period} payroll', { period: formatMonth(row.payroll.year, row.payroll.month) })}
+            </Typography>}
+          </TableCell>
           <TableCell align="right">{Number(row.progress_percent)}%</TableCell>
           <TableCell>{row.outputs.map((output) => `${output.label}: ${output.actual ?? '—'}/${output.planned ?? '—'} ${output.unit}`).join('; ') || '—'}</TableCell>
           <TableCell align="right">{row.person_days_to_date.toLocaleString()}</TableCell>
-          <TableCell align="right">TZS {formatMoney(row.amount_paid_to_date)}</TableCell>
+          <TableCell align="right">
+            TZS {formatMoney(row.amount_paid_to_date)}
+            {Number(row.amount_paid_to_date) !== Number(row.amount_due_to_date) && <Typography variant="caption"
+              color="textSecondary" display="block">{t('of TZS {amount} earned', { amount: formatMoney(row.amount_due_to_date) })}</Typography>}
+          </TableCell>
           <TableCell><StatusChip status={row.status === 'SUBMITTED' ? 'APPROVED' : 'DRAFT'}
             label={t(row.status === 'SUBMITTED' ? 'Submitted' : 'Draft')} /></TableCell>
         </TableRow>)}
       </TableBody>
     </Table>}
     {permissions.progress && status === 'IN_PROGRESS' && <Button variant="outlined" color="primary" style={{ marginTop: 8 }}
-      onClick={() => setDialog('progress')}>{t('Report progress')}</Button>}
+      onClick={() => { setDuePeriod(''); setDialog('progress'); }}>{t('Report progress')}</Button>}
 
     <Typography variant="subtitle1" style={{ marginTop: 24 }}>{t('Completion report')}</Typography>
     {!report && <Typography variant="body2" color="textSecondary" gutterBottom>
@@ -560,6 +592,7 @@ export default function SubprojectProgress({ request, spd, onChanged }) {
     <PhotoDialog open={dialog === 'photo'} progress={progress} spd={spd} request={request} onClose={() => setDialog('')}
       onSaved={async () => { setDialog(''); setNotice(t('The photo was uploaded.')); await onChanged(); }} />
     <ProgressDialog open={dialog === 'progress'} progress={progress} spd={spd} request={request} onClose={() => setDialog('')}
+      initialPeriod={duePeriod}
       onSaved={async (submitted) => {
         setDialog(''); setNotice(submitted ? t('The progress update was submitted.') : t('The progress update was saved.'));
         await onChanged();
