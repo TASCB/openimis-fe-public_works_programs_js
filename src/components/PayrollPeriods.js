@@ -5,6 +5,7 @@ import {
   MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@material-ui/core';
 import { ExpandLess, ExpandMore, Payment } from '@material-ui/icons';
+import { stageChip } from '../pages/PayrollPage';
 import {
   EmptyState, Notice, StatusChip, formatDate, formatDateTime, formatMoney, formatMonth, pwpMessage, useT,
 } from './pwpUi';
@@ -64,7 +65,7 @@ function GenerateDialog({
         },
       });
       const result = data?.executePwp?.result || {};
-      onDone(t('The {period} payroll was generated: {count, plural, one {# household} other {# households}}, TZS {amount}. It now goes through payroll approval.', {
+      onDone(t('The {period} payroll was generated: {count, plural, one {# household} other {# households}}, TZS {amount}. Each PAA now reviews its share.', {
         period: label(period), count: result.households, amount: formatMoney(result.amount),
       }));
     } catch (failure) {
@@ -120,7 +121,7 @@ function MusterCount({ row, openMuster }) {
 }
 
 function PeriodRows({
-  period, canGenerate, onGenerate, openMuster,
+  period, canGenerate, onGenerate, openMuster, openPayroll,
 }) {
   const t = useT();
   const [open, setOpen] = useState(period.state === 'WAITING');
@@ -149,13 +150,15 @@ function PeriodRows({
       <TableCell align="right">{(paid ? paid.present_days : period.present_days).toLocaleString()}</TableCell>
       <TableCell align="right">{formatMoney(paid ? paid.amount : period.amount)}</TableCell>
       <TableCell>
-        <StatusChip status={chip} label={t(word)} />
+        {paid?.stage ? stageChip(paid.stage, t) : <StatusChip status={chip} label={t(word)} />}
         {paid && <Typography variant="caption" color="textSecondary" display="block">
           {paid.name} · {paid.status}<br />
           {t('by {by}, {when}', { by: paid.generated_by, when: formatDateTime(paid.generated_at) })}
         </Typography>}
       </TableCell>
       <TableCell align="right">
+        {paid?.batch_id && openPayroll && <Button size="small" variant="outlined" color="primary"
+          onClick={() => openPayroll(paid.batch_id)}>{t('Open')}</Button>}
         {period.state === 'READY' && canGenerate && <Button size="small" variant="contained" color="primary"
           onClick={() => onGenerate(period)}>{t('Generate payroll')}</Button>}
         {period.state === 'WAITING' && <Tooltip title={t('Every muster roll of the month, in every location, must be approved first')}>
@@ -182,11 +185,13 @@ function PeriodRows({
   </>;
 }
 
-export default function PayrollPeriods({ request, openMuster }) {
+export default function PayrollPeriods({ request, openMuster, openPayroll }) {
   const t = useT();
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(
+    new URLSearchParams(window.location.search).get('withdrawn') ? t('The payroll was withdrawn.') : '',
+  );
   const [generating, setGenerating] = useState(null);
   const load = useCallback(() => request(PERIODS)
     .then((data) => { setState(data?.pwpPayrollPeriods || null); setError(''); })
@@ -212,7 +217,8 @@ export default function PayrollPeriods({ request, openMuster }) {
         </TableRow></TableHead>
         <TableBody>
           {state.periods.map((period) => <PeriodRows key={`${period.programme.id}-${period.year}-${period.month}`}
-            period={period} canGenerate={state.can_generate} onGenerate={setGenerating} openMuster={openMuster} />)}
+            period={period} canGenerate={state.can_generate} onGenerate={setGenerating} openMuster={openMuster}
+            openPayroll={openPayroll} />)}
         </TableBody>
       </Table>
     </div>}

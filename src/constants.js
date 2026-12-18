@@ -82,6 +82,12 @@ export const ROUTE_MUSTER_ROLL = 'publicWorksPrograms/musterRolls/musterRoll';
 export const ROUTE_REF_MUSTER_ROLL = 'publicWorksPrograms.route.musterRoll';
 export const ROUTE_MUSTER_ROLLS = 'publicWorksPrograms/musterRolls';
 export const ROUTE_PAYROLLS = 'publicWorksPrograms/payrolls';
+export const ROUTE_PAYROLL = 'publicWorksPrograms/payrolls/payroll';
+export const ROUTE_REF_PAYROLL = 'publicWorksPrograms.route.payroll';
+// paying a payroll (SRS FR 3.1.18, 3.1.19): the PAA approval of an electronic payment list; recording payments made
+// outside the electronic lists
+export const RIGHT_PWP_EPAYMENT_APPROVE = 215047;
+export const RIGHT_PWP_PAYMENT_RECORD = 215048;
 export const ROUTE_COMMITTEES = 'publicWorksPrograms/committees';
 export const ROUTE_HUB = 'publicWorksPrograms/hub';
 // subprojects (SRS FR 3.1.6-3.1.8): seeing them, capturing a data sheet and editing one are separate rights

@@ -102,3 +102,66 @@ export function printProgressReport(spd, t) {
     <h2>${escape(t('Site photos'))}</h2><div class="photos">${photos || escape(t('No photos yet.'))}</div>`;
   return openPrint(title, body);
 }
+
+/*
+ * Paying a payroll (SRS FR 3.1.14, 3.1.17-3.1.19): a PAA's share of the month's payroll for its review, its
+ * electronic payment list for review and approval, and the payment receipt notes, one a page.
+ */
+const PAYEE = { BENEFICIARY: 'Beneficiary household', CMC: 'Committee member (CMC)', LSP: 'Local service provider' };
+const signLines = (t, roles) => `<div class="sign">${roles.map((role) => `<div>${escape(t(role))}<br><br>${escape(t('Name, signature and date'))}</div>`).join('')}</div>`;
+
+/** One PAA's lines of a month's payroll, as the PAA reviews them. */
+export function printPayrollShare(payroll, paa, lines, t) {
+  const month = formatMonth(payroll.year, payroll.month);
+  const total = lines.reduce((sum, line) => sum + Number(line.amount), 0);
+  const rows = lines.map((line, index) => `<tr><td class="r">${index + 1}</td><td>${escape(line.payee)}</td>`
+    + `<td>${escape(t(PAYEE[line.payee_type] || line.payee_type))}</td><td>${escape(line.household)}</td>`
+    + `<td class="r">${escape(line.days ?? '')}</td><td class="r">${escape(formatMoney(line.amount))}</td></tr>`).join('');
+  const title = `${t('Payroll')} · ${paa.name} · ${month}`;
+  return openPrint(title, `<h1>${escape(title)}</h1>
+    <div class="sub">${escape(`${payroll.programme.code} · ${payroll.programme.name} · ${payroll.payroll.name}`)}</div>
+    <div class="facts">${fact(t('PAA'), paa.name)}${fact(t('Region'), paa.region)}${fact(t('Payees'), lines.length)}${fact(t('Amount (TZS)'), formatMoney(total))}</div>
+    <table><tr><th>#</th><th>${escape(t('Payee'))}</th><th>${escape(t('Type'))}</th><th>${escape(t('Household'))}</th><th>${escape(t('Days'))}</th><th>TZS</th></tr>${rows}
+    <tr><th colspan="5">${escape(t('Total'))}</th><th class="r">${escape(formatMoney(total))}</th></tr></table>
+    ${signLines(t, ['Prepared by (TMU)', 'Reviewed by (PAA)'])}`);
+}
+
+/** A PAA's electronic payment list: each line with the account it is paid to, or none (paid outside the lists). */
+export function printEpaymentList(list, t) {
+  const month = formatMonth(list.year, list.month);
+  const rows = list.lines.map((line, index) => `<tr><td class="r">${index + 1}</td><td>${escape(line.payee)}</td>`
+    + `<td>${escape(t(PAYEE[line.payee_type] || line.payee_type))}</td>`
+    + `<td>${escape(line.fsp_name || t('No eligible account'))}</td><td>${escape(line.account || '—')}</td>`
+    + `<td class="r">${escape(formatMoney(line.amount))}</td></tr>`).join('');
+  const title = `${t('Electronic payment list')} · ${list.paa.name} · ${month}`;
+  return openPrint(title, `<h1>${escape(title)}</h1>
+    <div class="sub">${escape(`${list.programme} · ${list.programme_name}`)}</div>
+    <div class="facts">${fact(t('With an account'), `${list.with_account} · TZS ${formatMoney(list.with_account_amount)}`)}${fact(t('Without an account'), `${list.without_account} · TZS ${formatMoney(list.without_account_amount)}`)}${fact(t('Prepared by'), list.prepared_by)}</div>
+    <table><tr><th>#</th><th>${escape(t('Payee'))}</th><th>${escape(t('Type'))}</th><th>${escape(t('Payment provider'))}</th><th>${escape(t('Account'))}</th><th>TZS</th></tr>${rows}</table>
+    ${signLines(t, ['Prepared by (TMU)', 'Reviewed by (PAA)', 'Approved by (PAA)'])}`, 'landscape');
+}
+
+/** Payment receipt notes, one a page: who was paid, for what, how much, when, how and the reference. */
+export function printReceipts(receipts, t) {
+  const pages = receipts.map((receipt, index) => {
+    const d = receipt.details || {};
+    return `<div style="${index ? 'page-break-before:always;' : ''}padding-top:8px">
+      <h1>${escape(t('Payment receipt note'))} · ${escape(receipt.number)}</h1>
+      <div class="sub">${escape(t('Public Works'))} · ${escape(`${d.programme || ''} ${d.programme_name || ''}`)}</div>
+      <table>
+        <tr><th style="width:35%">${escape(t('Paid to'))}</th><td>${escape(receipt.payee)}</td></tr>
+        <tr><th>${escape(t('Type'))}</th><td>${escape(t(PAYEE[receipt.payee_type] || receipt.payee_type))}</td></tr>
+        ${d.household ? `<tr><th>${escape(t('Household'))}</th><td>${escape(d.household)}</td></tr>` : ''}
+        <tr><th>${escape(t('For'))}</th><td>${escape(t('{days} days of work, {period}', { days: d.days ?? '—', period: d.period || '' }))}</td></tr>
+        <tr><th>${escape(t('PAA'))}</th><td>${escape(receipt.paa)}${d.region ? ` · ${escape(d.region)}` : ''}</td></tr>
+        <tr><th>${escape(t('Amount (TZS)'))}</th><td><b>${escape(formatMoney(receipt.amount))}</b></td></tr>
+        <tr><th>${escape(t('Paid on'))}</th><td>${escape(formatDate(receipt.paid_at))}</td></tr>
+        <tr><th>${escape(t('Paid by'))}</th><td>${escape(receipt.method === 'ELECTRONIC' ? t('Electronic transfer') : t(receipt.channel))}${receipt.method === 'ELECTRONIC' && receipt.channel ? ` · ${escape(receipt.channel)}` : ''}${receipt.account ? ` · ${escape(receipt.account)}` : ''}</td></tr>
+        <tr><th>${escape(t('Reference'))}</th><td>${escape(receipt.reference || '—')}</td></tr>
+        <tr><th>${escape(t('Payroll line'))}</th><td>${escape(d.line || '')}</td></tr>
+      </table>
+      ${signLines(t, ['Received by', 'Issued by (TMU)'])}
+    </div>`;
+  }).join('');
+  return openPrint(`${t('Payment receipt notes')} (${receipts.length})`, pages);
+}

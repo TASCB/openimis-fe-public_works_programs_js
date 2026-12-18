@@ -237,6 +237,9 @@ const ACTIONS = {
   submit_progress: 'Progress submitted', save_completion: 'Completion report saved',
   submit_completion: 'Completion report submitted', issue_certificate: 'Certificate issued',
   print_certificate: 'Certificate printed', cancel_certificate: 'Certificate cancelled',
+  review_payroll: 'Review', review_epayment: 'Review', resend_payroll_share: 'Sent again', payroll_stage: 'Payroll stage',
+  withdraw_payroll: 'Payroll withdrawn', prepare_epayment_lists: 'Electronic lists prepared',
+  record_manual_payments: 'Payments recorded',
 };
 
 /** What happened to a subproject, its participant list or its muster rolls, newest first. */
@@ -245,7 +248,7 @@ export function EventHistory({ events }) {
   if (!events.length) return <Typography color="textSecondary">{t('Nothing recorded yet.')}</Typography>;
   // the backend names the record in English: "Subproject", "Participant list", "Muster roll 2026-11"
   const object = (name) => name.replace(
-    /^(Subproject|Participant list|Muster roll|Completion report|Committee|Baseline photo|Progress photo|Completion photo|Progress|Certificate)/,
+    /^(Subproject|Participant list|Muster roll|Completion report|Committee|Baseline photo|Progress photo|Completion photo|Progress|Certificate|Payroll|PAA review|Electronic payment list)/,
     (word) => t(word),
   );
   return <Table size="small">

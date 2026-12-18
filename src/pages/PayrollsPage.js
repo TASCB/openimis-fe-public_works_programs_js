@@ -5,7 +5,7 @@ import {
 import usePwpRequest from '../hooks/usePwpRequest';
 import PayrollPeriods from '../components/PayrollPeriods';
 import { Section, useStyles, useT } from '../components/pwpUi';
-import { ROUTE_REF_MUSTER_ROLL } from '../constants';
+import { ROUTE_REF_MUSTER_ROLL, ROUTE_REF_PAYROLL } from '../constants';
 
 /*
  * Payroll: one payroll per programme and month, over every location, generated once all of that month's muster
@@ -21,7 +21,8 @@ export default function PayrollsPage() {
     <Helmet title={t('Payroll')} />
     <Section title={t('Payroll')}>
       <PayrollPeriods request={request}
-        openMuster={(id) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [id])} />
+        openMuster={(id) => historyPush(modulesManager, history, ROUTE_REF_MUSTER_ROLL, [id])}
+        openPayroll={(id) => historyPush(modulesManager, history, ROUTE_REF_PAYROLL, [id])} />
     </Section>
   </div>;
 }

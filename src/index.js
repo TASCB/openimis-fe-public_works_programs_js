@@ -21,6 +21,7 @@ import SubprojectsPage from './pages/SubprojectsPage';
 import SubprojectPage from './pages/SubprojectPage';
 import CaptureSubprojectPage from './pages/CaptureSubprojectPage';
 import PayrollsPage from './pages/PayrollsPage';
+import PayrollPage from './pages/PayrollPage';
 import CommitteesPage from './pages/CommitteesPage';
 import EditSubprojectPage from './pages/EditSubprojectPage';
 import SectorsPage from './pages/SectorsPage';
@@ -100,6 +101,8 @@ import {
   ROUTE_MUSTER_ROLL,
   ROUTE_MUSTER_ROLLS,
   ROUTE_PAYROLLS,
+  ROUTE_PAYROLL,
+  ROUTE_REF_PAYROLL,
   ROUTE_COMMITTEES,
   ROUTE_HUB,
   ROUTE_REF_MUSTER_ROLL,
@@ -138,6 +141,7 @@ const DEFAULT_CONFIG = {
     { path: ROUTE_REPORTS, component: ReportsPage },
     { path: ROUTE_MUSTER_ROLLS, component: MusterRollsPage },
     { path: ROUTE_PAYROLLS, component: PayrollsPage },
+    { path: `${ROUTE_PAYROLL}/:batch_uuid`, component: PayrollPage },
     { path: ROUTE_COMMITTEES, component: CommitteesPage },
     { path: `${ROUTE_MUSTER_ROLL}/:muster_uuid`, component: MusterRollPage },
     { path: ROUTE_CAPTURE_SUBPROJECT, component: CaptureSubprojectPage },
@@ -162,6 +166,7 @@ const DEFAULT_CONFIG = {
     { key: ROUTE_REF_CAPTURE_SUBPROJECT, ref: ROUTE_CAPTURE_SUBPROJECT },
     { key: ROUTE_REF_EDIT_SUBPROJECT, ref: ROUTE_EDIT_SUBPROJECT },
     { key: ROUTE_REF_MUSTER_ROLL, ref: ROUTE_MUSTER_ROLL },
+    { key: ROUTE_REF_PAYROLL, ref: ROUTE_PAYROLL },
     { key: ROUTE_REF_CREATE_PROJECT, ref: ROUTE_CREATE_PROJECT },
     { key: ROUTE_REF_WORK_ATTENDANCES, ref: ROUTE_WORK_ATTENDANCES },
     { key: ROUTE_REF_WORK_ATTENDANCE, ref: ROUTE_WORK_ATTENDANCE },
