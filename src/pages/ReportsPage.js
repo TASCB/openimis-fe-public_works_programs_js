@@ -42,6 +42,10 @@ const TOTAL_WORDS = {
   musters_awaiting_payroll: 'Approved rolls awaiting payroll', issued: 'Issued', cancelled: 'Cancelled',
 };
 
+/** A total's label: the report's own column for it, else the shared words, else the key. */
+const totalLabel = (report, key) => (report.columns || []).find((column) => column.key === key)?.label
+  || TOTAL_WORDS[key] || key;
+
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[ch]));
@@ -68,7 +72,7 @@ function filterText(t, filters, names) {
 function printReport(report, t, subtitle) {
   const table = (columns, rows) => `<table><thead><tr>${columns.map((c) => `<th>${escape(t(c.label))}</th>`).join('')}</tr></thead>`
     + `<tbody>${rows.map((row) => `<tr>${columns.map((c) => `<td class="${c.type}">${escape(show(t, c, row[c.key]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const totals = Object.entries(report.totals || {}).map(([key, value]) => `<span><b>${escape(t(TOTAL_WORDS[key] || key))}:</b> `
+  const totals = Object.entries(report.totals || {}).map(([key, value]) => `<span><b>${escape(t(totalLabel(report, key)))}:</b> `
     + `${escape(typeof value === 'number' ? value.toLocaleString() : formatMoney(value))}</span>`).join(' &nbsp; ');
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escape(t(report.title))}</title><style>
     @page{size:A4 landscape;margin:12mm} body{font-family:Arial,sans-serif;font-size:11px;color:#222}
@@ -77,7 +81,7 @@ function printReport(report, t, subtitle) {
     td.number,td.money{text-align:right;white-space:nowrap} .totals{margin:6px 0 12px} .sign{margin-top:36px;display:flex;gap:80px}
     .sign div{border-top:1px solid #444;width:220px;padding-top:4px}
   </style></head><body>
-    <h1>${escape(t(report.title))} <small>(${escape(report.srs)})</small></h1>
+    <h1>${escape(t(report.title))}</h1>
     <div class="sub">${escape(subtitle)}${subtitle ? ' · ' : ''}${escape(t('Generated {when}', { when: formatDateTime(report.generated_at) }))}</div>
     ${report.summary ? `<h3>${escape(t(report.summary.title))}</h3>${table(report.summary.columns, report.summary.rows)}` : ''}
     ${table(report.columns, report.rows)}
@@ -209,7 +213,7 @@ export default function ReportsPage() {
         style={{ borderBottom: '1px solid rgba(0,0,0,0.12)', marginBottom: 8 }}
         onChange={(_, next) => { setCode(next); setReport(null); }}>
         {catalogue.reports.map((item) => <Tab key={item.code} value={item.code} style={{ textTransform: 'none', minWidth: 120 }}
-          label={<span>{t(item.title)}<Typography variant="caption" color="textSecondary" display="block">{item.srs}</Typography></span>} />)}
+          label={t(item.title)} />)}
       </Tabs>}
       {catalogue && <Grid container spacing={2} alignItems="flex-end">
         <Grid item xs={6} md={3}>
@@ -261,7 +265,7 @@ export default function ReportsPage() {
         </Grid>
       </Grid>}
     </Section>
-    {report && <Section title={`${t(report.title)} · ${report.srs}`} subtitle={subtitle}>
+    {report && <Section title={t(report.title)} subtitle={subtitle}>
       {report.truncated && <Typography variant="body2" style={{ color: '#e65100' }} gutterBottom>
         {t('Only the first 10,000 rows are shown. Narrow the filters, or download it as Excel.')}
       </Typography>}
@@ -275,7 +279,7 @@ export default function ReportsPage() {
       </EmptyState> : <ReportTable columns={report.columns} rows={report.rows} />}
       <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginTop: 12 }}>
         {Object.entries(report.totals || {}).map(([key, value]) => <Typography key={key} variant="body2">
-          <strong>{t(TOTAL_WORDS[key] || key)}:</strong> {typeof value === 'number' ? value.toLocaleString() : formatMoney(value)}
+          <strong>{t(totalLabel(report, key))}:</strong> {typeof value === 'number' ? value.toLocaleString() : formatMoney(value)}
         </Typography>)}
       </div>
     </Section>}
