@@ -10,7 +10,7 @@ import {
 } from '@openimis/fe-core';
 import usePwpRequest from '../hooks/usePwpRequest';
 import {
-  EmptyState, Section, StatusChip, formatDate, pwpMessage, useStyles, useT,
+  EmptyState, SearchCriteria, Section, StatusChip, formatDate, pwpMessage, useStyles, useT,
 } from '../components/pwpUi';
 import { ROUTE_REF_SUBPROJECT } from '../constants';
 
@@ -81,6 +81,11 @@ export default function CommitteesPage() {
     loading: true, error: '', rows: [], total: 0, counts: {},
   });
   const latest = useRef(0);
+  const [reload, setReload] = useState(0);
+  const [placeKey, setPlaceKey] = useState(0);
+  const reset = () => {
+    setProgramme(''); setLocation(null); setSearchText(''); setSearch(''); setStatus(''); setPlaceKey((n) => n + 1);
+  };
 
   useEffect(() => {
     request(PROGRAMMES).then((data) => setProgrammes(data?.pwpSpds?.programmes || [])).catch(() => {});
@@ -105,7 +110,7 @@ export default function CommitteesPage() {
     }).catch((failure) => call === latest.current && setState({
       loading: false, error: pwpMessage(failure.message), rows: [], total: 0, counts: {},
     }));
-  }, [request, programme, location, status, search, page, pageSize]);
+  }, [request, programme, location, status, search, page, pageSize, reload]);
 
   const open = (spdId) => historyPush(modulesManager, history, ROUTE_REF_SUBPROJECT, [`${spdId}?tab=staff`]);
   const counted = (key) => {
@@ -124,6 +129,20 @@ export default function CommitteesPage() {
 
   return <div className={classes.page}>
     <Helmet title={t('Committees (CMC)')} />
+    <SearchCriteria onSearch={() => setReload((n) => n + 1)} onReset={reset}>
+      <Grid item xs={12} md={3}>
+        <TextField fullWidth select label={t('Programme')} value={programme} InputLabelProps={{ shrink: true }}
+          SelectProps={{ displayEmpty: true }} onChange={(event) => setProgramme(event.target.value)}>
+          <MenuItem value="">{t('All programmes')}</MenuItem>
+          {programmes.map((item) => <MenuItem key={item.id} value={item.id}>{item.code} · {item.name}</MenuItem>)}
+        </TextField>
+      </Grid>
+      <PlaceFilter key={placeKey} request={request} onChange={setLocation} />
+      <Grid item xs={12} md={3}>
+        <TextField fullWidth label={t('Search committee or subproject')} value={searchText}
+          onChange={(event) => setSearchText(event.target.value)} />
+      </Grid>
+    </SearchCriteria>
     <Section title={t('Committees (CMC)')}
       subtitle={t("Each approved subproject has a Community Management Committee. It is registered on the subproject's Committee & LSPs tab, reviewed by PAA then TMU, and once approved its members are recorded on muster rolls and paid.")}>
       <Tabs value={status || 'ALL'} variant="scrollable" scrollButtons="auto" indicatorColor="primary" textColor="primary"
@@ -132,20 +151,6 @@ export default function CommitteesPage() {
         {FILTERS.map(([key, label]) => <Tab key={key || 'ALL'} value={key || 'ALL'} style={{ textTransform: 'none', minWidth: 120 }}
           label={`${t(label)} (${counted(key).toLocaleString()})`} />)}
       </Tabs>
-      <Grid container spacing={2} style={{ marginBottom: 8 }}>
-        <Grid item xs={12} md={3}>
-          <TextField fullWidth select label={t('Programme')} value={programme} InputLabelProps={{ shrink: true }}
-            SelectProps={{ displayEmpty: true }} onChange={(event) => setProgramme(event.target.value)}>
-            <MenuItem value="">{t('All programmes')}</MenuItem>
-            {programmes.map((item) => <MenuItem key={item.id} value={item.id}>{item.code} · {item.name}</MenuItem>)}
-          </TextField>
-        </Grid>
-        <PlaceFilter request={request} onChange={setLocation} />
-        <Grid item xs={12} md={3}>
-          <TextField fullWidth label={t('Search committee or subproject')} value={searchText}
-            onChange={(event) => setSearchText(event.target.value)} />
-        </Grid>
-      </Grid>
       {state.error && <Typography role="alert" color="error">{state.error}</Typography>}
       {!state.loading && !state.error && !state.rows.length && <EmptyState icon={Group}
         title={status === 'NONE' ? t('Every approved subproject has a committee') : t('No committee found')}>
